@@ -11,38 +11,33 @@ public class Subscription {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    // ✅ Only linked to User, not Restaurant
     @ManyToOne
     private User user;
-
-    @ManyToOne
-    private Restaurant restaurant;
 
     @Enumerated(EnumType.STRING)
     private SubscriptionStatus status;
 
-    private String planType;
+    private String planType;        // e.g. "20-meals", "Monthly"
     private LocalDate startDate;
     private LocalDate endDate;
 
-    private Integer remainingMeals;   // ✅ kept only one
+    private Integer remainingMeals;
     private Integer mealsUsedToday;
     private LocalDate lastMealDate;
 
     private Double price;
 
-    // ✅ Added orders relationship (fix for getOrders usage in controller)
+    // ✅ Orders still connected
     @OneToMany(mappedBy = "subscription", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Order> orders;
 
-    // getters and setters
+    // Getters and Setters
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
 
     public User getUser() { return user; }
     public void setUser(User user) { this.user = user; }
-
-    public Restaurant getRestaurant() { return restaurant; }
-    public void setRestaurant(Restaurant restaurant) { this.restaurant = restaurant; }
 
     public SubscriptionStatus getStatus() { return status; }
     public void setStatus(SubscriptionStatus status) { this.status = status; }

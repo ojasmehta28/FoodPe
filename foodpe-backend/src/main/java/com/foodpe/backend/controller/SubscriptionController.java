@@ -38,20 +38,24 @@ public class SubscriptionController {
         this.orderRepository = orderRepository;
     }
 
-    // ✅ Create subscription with optional wallet deduction
+    // -------------------------
+    // Create new subscription (FitPass style - global access)
+    // -------------------------
     @PostMapping
     public Subscription createSubscription(@RequestBody SubscriptionRequest request) {
-        User user = userRepository.findById(request.getUserId()).orElseThrow();
-        Restaurant restaurant = restaurantRepository.findById(request.getRestaurantId()).orElseThrow();
+        User user = userRepository.findById(request.getUserId())
+                .orElseThrow(() -> new RuntimeException("User not found"));
 
         Wallet wallet = walletRepository.findByUserId(user.getId())
                 .orElseThrow(() -> new RuntimeException("Wallet not found for user"));
 
+        // Check wallet balance
         if (request.getPrice() != null && wallet.getBalance() < request.getPrice()) {
             throw new RuntimeException("Insufficient balance in wallet. Please recharge!");
         }
 
-        if (request.getPrice() != null) {
+        // Deduct from wallet if price > 0
+        if (request.getPrice() != null && request.getPrice() > 0) {
             wallet.setBalance(wallet.getBalance() - request.getPrice());
             walletRepository.save(wallet);
 
@@ -59,13 +63,14 @@ public class SubscriptionController {
             transaction.setWallet(wallet);
             transaction.setAmount(request.getPrice());
             transaction.setType(TransactionType.DEBIT);
-            transaction.setDescription("Subscription payment for " + restaurant.getName());
+            transaction.setDescription("Global subscription payment for FoodPe plan: " + request.getPlanType());
+            transaction.setTimestamp(LocalDateTime.now());
             walletTransactionRepository.save(transaction);
         }
 
+        // Create global subscription (no restaurant binding - FitPass style)
         Subscription subscription = new Subscription();
         subscription.setUser(user);
-        subscription.setRestaurant(restaurant);
         subscription.setPlanType(request.getPlanType());
         subscription.setStartDate(request.getStartDate());
         subscription.setEndDate(request.getEndDate());
@@ -80,11 +85,17 @@ public class SubscriptionController {
         return subscriptionRepository.save(subscription);
     }
 
+    // -------------------------
+    // Get subscription by id
+    // -------------------------
     @GetMapping("/{id}")
     public Subscription getSubscription(@PathVariable Long id) {
         return subscriptionRepository.findById(id).orElseThrow();
     }
 
+    // -------------------------
+    // Get all subscribed users
+    // -------------------------
     @GetMapping("/subscribed-users")
     public List<User> getSubscribedUsers() {
         return subscriptionRepository.findAll().stream()
@@ -93,6 +104,9 @@ public class SubscriptionController {
                 .collect(Collectors.toList());
     }
 
+    // -------------------------
+    // Get active subscribed users
+    // -------------------------
     @GetMapping("/active-subscribed-users")
     public List<User> getActiveSubscribedUsers() {
         LocalDate today = LocalDate.now();
@@ -105,6 +119,9 @@ public class SubscriptionController {
                 .collect(Collectors.toList());
     }
 
+    // -------------------------
+    // Get active subscriptions
+    // -------------------------
     @GetMapping("/active-subscriptions")
     public List<Subscription> getActiveSubscriptions() {
         LocalDate today = LocalDate.now();
@@ -115,6 +132,9 @@ public class SubscriptionController {
                 .collect(Collectors.toList());
     }
 
+    // -------------------------
+    // Pause subscription
+    // -------------------------
     @PutMapping("/{id}/pause")
     public Subscription pauseSubscription(@PathVariable Long id) {
         Subscription subscription = subscriptionRepository.findById(id).orElseThrow();
@@ -122,6 +142,9 @@ public class SubscriptionController {
         return subscriptionRepository.save(subscription);
     }
 
+    // -------------------------
+    // Resume subscription
+    // -------------------------
     @PutMapping("/{id}/resume")
     public Subscription resumeSubscription(@PathVariable Long id) {
         Subscription subscription = subscriptionRepository.findById(id).orElseThrow();
@@ -129,6 +152,9 @@ public class SubscriptionController {
         return subscriptionRepository.save(subscription);
     }
 
+    // -------------------------
+    // Cancel subscription (refund 50%)
+    // -------------------------
     @PutMapping("/{id}/cancel")
     public Subscription cancelSubscription(@PathVariable Long id) {
         Subscription subscription = subscriptionRepository.findById(id).orElseThrow();
@@ -149,63 +175,100 @@ public class SubscriptionController {
         refund.setWallet(wallet);
         refund.setAmount(refundAmount);
         refund.setType(TransactionType.REFUND);
-        refund.setDescription("Refund for cancelled subscription of " + subscription.getRestaurant().getName());
+        refund.setDescription("Refund for cancelled global FoodPe subscription");
+        refund.setTimestamp(LocalDateTime.now());
         walletTransactionRepository.save(refund);
 
         return subscriptionRepository.save(subscription);
     }
 
-    // ✅ Single QR-scan endpoint (Daily limit = 1)
+    // -------------------------
+    // QR Scan (FitPass style - visit any restaurant)
+    // -------------------------
     @PostMapping("/scan")
     @Transactional
     public ResponseEntity<?> scanMeal(@RequestBody MealScanRequest request) {
+        // basic validations
+        if (request.getSubscriptionId() == null) {
+            return ResponseEntity.badRequest().body(Map.of("error", "subscriptionId is required"));
+        }
+        if (request.getRestaurantId() == null) {
+            return ResponseEntity.badRequest().body(Map.of("error", "restaurantId is required"));
+        }
+
         Subscription subscription = subscriptionRepository.findById(request.getSubscriptionId())
                 .orElseThrow(() -> new RuntimeException("Subscription not found"));
 
+        // optional ownership check
         if (request.getUserId() != null && !subscription.getUser().getId().equals(request.getUserId())) {
             return ResponseEntity.badRequest().body(Map.of("error", "Subscription does not belong to this user"));
         }
 
+        // validate restaurant exists (FitPass style - can visit any partner restaurant)
+        Restaurant restaurant = restaurantRepository.findById(request.getRestaurantId())
+                .orElseThrow(() -> new RuntimeException("Restaurant not found"));
+
         LocalDate today = LocalDate.now();
 
+        // active & date checks
         if (subscription.getStatus() != SubscriptionStatus.ACTIVE ||
-                subscription.getStartDate().isAfter(today) ||
-                subscription.getEndDate().isBefore(today)) {
+                subscription.getStartDate() != null && subscription.getStartDate().isAfter(today) ||
+                subscription.getEndDate() != null && subscription.getEndDate().isBefore(today)) {
             return ResponseEntity.badRequest().body(Map.of("error", "Subscription is not active or expired"));
         }
 
+        // normalize nulls
+        int mealsUsedToday = (subscription.getMealsUsedToday() == null) ? 0 : subscription.getMealsUsedToday();
+        int remainingMeals = (subscription.getRemainingMeals() == null) ? 0 : subscription.getRemainingMeals();
+
+        // daily reset (if lastMealDate is before today)
         if (subscription.getLastMealDate() == null || subscription.getLastMealDate().isBefore(today)) {
+            mealsUsedToday = 0;
             subscription.setMealsUsedToday(0);
             subscription.setLastMealDate(today);
         }
 
-        if (subscription.getMealsUsedToday() >= 1) {
+        // daily limit check (hard-coded 1 - FitPass style daily limit)
+        if (mealsUsedToday >= 1) {
             return ResponseEntity.badRequest().body(Map.of("error", "Daily meal limit reached (1 per day). Try again tomorrow."));
         }
 
-        if (subscription.getRemainingMeals() == null || subscription.getRemainingMeals() <= 0) {
+        // remaining meals check
+        if (remainingMeals <= 0) {
             return ResponseEntity.badRequest().body(Map.of("error", "No meals remaining in subscription"));
         }
 
-        subscription.setRemainingMeals(subscription.getRemainingMeals() - 1);
-        subscription.setMealsUsedToday(subscription.getMealsUsedToday() + 1);
+        // update counters
+        remainingMeals = remainingMeals - 1;
+        mealsUsedToday = mealsUsedToday + 1;
+
+        subscription.setRemainingMeals(remainingMeals);
+        subscription.setMealsUsedToday(mealsUsedToday);
         subscription.setLastMealDate(today);
         subscriptionRepository.save(subscription);
 
+        // record order (link subscription + restaurant for tracking)
         Order order = new Order();
         order.setSubscription(subscription);
+        order.setRestaurant(restaurant);
         order.setOrderTime(LocalDateTime.now());
         order.setStatus(OrderStatus.SUCCESS);
         orderRepository.save(order);
 
         return ResponseEntity.ok(Map.of(
                 "orderId", order.getId(),
+                "restaurant", restaurant.getName(),
                 "remainingMeals", subscription.getRemainingMeals(),
-                "mealsUsedToday", subscription.getMealsUsedToday()
+                "mealsUsedToday", subscription.getMealsUsedToday(),
+                "restaurantId", restaurant.getId(),
+                "restaurantName", restaurant.getName(),
+                "message", "Meal successfully redeemed at " + restaurant.getName()
         ));
     }
 
-    // 🆕 Get all subscriptions for a user
+    // -------------------------
+    // Get all subscriptions for a user
+    // -------------------------
     @GetMapping("/user/{userId}")
     public List<Subscription> getUserSubscriptions(@PathVariable Long userId) {
         return subscriptionRepository.findAll().stream()
@@ -213,11 +276,14 @@ public class SubscriptionController {
                 .collect(Collectors.toList());
     }
 
-    // 🆕 Get order history for a user
+    // -------------------------
+    // Get order history for a user (shows all restaurants visited)
+    // -------------------------
     @GetMapping("/{userId}/orders")
     public List<Order> getUserOrders(@PathVariable Long userId) {
         return orderRepository.findAll().stream()
-                .filter(o -> o.getSubscription().getUser().getId().equals(userId))
+                .filter(o -> o.getSubscription() != null && o.getSubscription().getUser() != null &&
+                        o.getSubscription().getUser().getId().equals(userId))
                 .collect(Collectors.toList());
     }
 }

@@ -3,23 +3,17 @@ package com.foodpe.backend.dto;
 import java.time.LocalDate;
 
 public class SubscriptionRequest {
-    private Long userId;
-    private Long restaurantId;
-    private String planType;
+    private Long userId;             // who is subscribing
+    private String planType;         // e.g. "Monthly-20Meals", "Weekly-5Meals"
     private LocalDate startDate;
     private LocalDate endDate;
-    private String status;
+    private String status;           // ACTIVE, INACTIVE, etc.
     private Double price;
-
-    // new:
-    private Integer mealsIncluded; // e.g. 20
+    private Integer mealsIncluded;   // total meals in plan
 
     // Getters & setters
     public Long getUserId() { return userId; }
     public void setUserId(Long userId) { this.userId = userId; }
-
-    public Long getRestaurantId() { return restaurantId; }
-    public void setRestaurantId(Long restaurantId) { this.restaurantId = restaurantId; }
 
     public String getPlanType() { return planType; }
     public void setPlanType(String planType) { this.planType = planType; }
