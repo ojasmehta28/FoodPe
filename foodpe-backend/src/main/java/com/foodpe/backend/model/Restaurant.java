@@ -28,6 +28,9 @@ public class Restaurant {
 
     private double rating = 0.0; // Default rating 0
 
+    // ✅ New field - only verified restaurants can accept scans
+    private boolean verified = false;
+
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
@@ -59,6 +62,9 @@ public class Restaurant {
 
     public double getRating() { return rating; }
     public void setRating(double rating) { this.rating = rating; }
+
+    public boolean isVerified() { return verified; }
+    public void setVerified(boolean verified) { this.verified = verified; }
 
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }

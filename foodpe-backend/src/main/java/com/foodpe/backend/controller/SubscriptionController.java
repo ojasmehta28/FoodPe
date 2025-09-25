@@ -183,88 +183,94 @@ public class SubscriptionController {
     }
 
     // -------------------------
-    // QR Scan (FitPass style - visit any restaurant)
-    // -------------------------
-    @PostMapping("/scan")
-    @Transactional
-    public ResponseEntity<?> scanMeal(@RequestBody MealScanRequest request) {
-        // basic validations
-        if (request.getSubscriptionId() == null) {
-            return ResponseEntity.badRequest().body(Map.of("error", "subscriptionId is required"));
-        }
-        if (request.getRestaurantId() == null) {
-            return ResponseEntity.badRequest().body(Map.of("error", "restaurantId is required"));
-        }
-
-        Subscription subscription = subscriptionRepository.findById(request.getSubscriptionId())
-                .orElseThrow(() -> new RuntimeException("Subscription not found"));
-
-        // optional ownership check
-        if (request.getUserId() != null && !subscription.getUser().getId().equals(request.getUserId())) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Subscription does not belong to this user"));
-        }
-
-        // validate restaurant exists (FitPass style - can visit any partner restaurant)
-        Restaurant restaurant = restaurantRepository.findById(request.getRestaurantId())
-                .orElseThrow(() -> new RuntimeException("Restaurant not found"));
-
-        LocalDate today = LocalDate.now();
-
-        // active & date checks
-        if (subscription.getStatus() != SubscriptionStatus.ACTIVE ||
-                subscription.getStartDate() != null && subscription.getStartDate().isAfter(today) ||
-                subscription.getEndDate() != null && subscription.getEndDate().isBefore(today)) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Subscription is not active or expired"));
-        }
-
-        // normalize nulls
-        int mealsUsedToday = (subscription.getMealsUsedToday() == null) ? 0 : subscription.getMealsUsedToday();
-        int remainingMeals = (subscription.getRemainingMeals() == null) ? 0 : subscription.getRemainingMeals();
-
-        // daily reset (if lastMealDate is before today)
-        if (subscription.getLastMealDate() == null || subscription.getLastMealDate().isBefore(today)) {
-            mealsUsedToday = 0;
-            subscription.setMealsUsedToday(0);
-            subscription.setLastMealDate(today);
-        }
-
-        // daily limit check (hard-coded 1 - FitPass style daily limit)
-        if (mealsUsedToday >= 1) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Daily meal limit reached (1 per day). Try again tomorrow."));
-        }
-
-        // remaining meals check
-        if (remainingMeals <= 0) {
-            return ResponseEntity.badRequest().body(Map.of("error", "No meals remaining in subscription"));
-        }
-
-        // update counters
-        remainingMeals = remainingMeals - 1;
-        mealsUsedToday = mealsUsedToday + 1;
-
-        subscription.setRemainingMeals(remainingMeals);
-        subscription.setMealsUsedToday(mealsUsedToday);
-        subscription.setLastMealDate(today);
-        subscriptionRepository.save(subscription);
-
-        // record order (link subscription + restaurant for tracking)
-        Order order = new Order();
-        order.setSubscription(subscription);
-        order.setRestaurant(restaurant);
-        order.setOrderTime(LocalDateTime.now());
-        order.setStatus(OrderStatus.SUCCESS);
-        orderRepository.save(order);
-
-        return ResponseEntity.ok(Map.of(
-                "orderId", order.getId(),
-                "restaurant", restaurant.getName(),
-                "remainingMeals", subscription.getRemainingMeals(),
-                "mealsUsedToday", subscription.getMealsUsedToday(),
-                "restaurantId", restaurant.getId(),
-                "restaurantName", restaurant.getName(),
-                "message", "Meal successfully redeemed at " + restaurant.getName()
-        ));
+// QR Scan (FitPass style - visit any restaurant)
+// -------------------------
+@PostMapping("/scan")
+@Transactional
+public ResponseEntity<?> scanMeal(@RequestBody MealScanRequest request) {
+    // basic validations
+    if (request.getSubscriptionId() == null) {
+        return ResponseEntity.badRequest().body(Map.of("error", "subscriptionId is required"));
     }
+    if (request.getRestaurantId() == null) {
+        return ResponseEntity.badRequest().body(Map.of("error", "restaurantId is required"));
+    }
+
+    Subscription subscription = subscriptionRepository.findById(request.getSubscriptionId())
+            .orElseThrow(() -> new RuntimeException("Subscription not found"));
+
+    // optional ownership check
+    if (request.getUserId() != null && !subscription.getUser().getId().equals(request.getUserId())) {
+        return ResponseEntity.badRequest().body(Map.of("error", "Subscription does not belong to this user"));
+    }
+
+    // validate restaurant exists
+    Restaurant restaurant = restaurantRepository.findById(request.getRestaurantId())
+            .orElseThrow(() -> new RuntimeException("Restaurant not found"));
+
+    // ✅ new check: only verified restaurants allowed
+    if (!restaurant.isVerified()) {
+        return ResponseEntity.badRequest().body(Map.of("error", "This restaurant is not verified. Meal scan not allowed."));
+    }
+
+    LocalDate today = LocalDate.now();
+
+    // active & date checks
+    if (subscription.getStatus() != SubscriptionStatus.ACTIVE ||
+            subscription.getStartDate() != null && subscription.getStartDate().isAfter(today) ||
+            subscription.getEndDate() != null && subscription.getEndDate().isBefore(today)) {
+        return ResponseEntity.badRequest().body(Map.of("error", "Subscription is not active or expired"));
+    }
+
+    // normalize nulls
+    int mealsUsedToday = (subscription.getMealsUsedToday() == null) ? 0 : subscription.getMealsUsedToday();
+    int remainingMeals = (subscription.getRemainingMeals() == null) ? 0 : subscription.getRemainingMeals();
+
+    // daily reset
+    if (subscription.getLastMealDate() == null || subscription.getLastMealDate().isBefore(today)) {
+        mealsUsedToday = 0;
+        subscription.setMealsUsedToday(0);
+        subscription.setLastMealDate(today);
+    }
+
+    // daily limit check
+    if (mealsUsedToday >= 1) {
+        return ResponseEntity.badRequest().body(Map.of("error", "Daily meal limit reached (1 per day). Try again tomorrow."));
+    }
+
+    // remaining meals check
+    if (remainingMeals <= 0) {
+        return ResponseEntity.badRequest().body(Map.of("error", "No meals remaining in subscription"));
+    }
+
+    // update counters
+    remainingMeals = remainingMeals - 1;
+    mealsUsedToday = mealsUsedToday + 1;
+
+    subscription.setRemainingMeals(remainingMeals);
+    subscription.setMealsUsedToday(mealsUsedToday);
+    subscription.setLastMealDate(today);
+    subscriptionRepository.save(subscription);
+
+    // record order (link subscription + restaurant for tracking)
+    Order order = new Order();
+    order.setSubscription(subscription);
+    order.setRestaurant(restaurant);
+    order.setOrderTime(LocalDateTime.now());
+    order.setStatus(OrderStatus.SUCCESS);
+    orderRepository.save(order);
+
+    return ResponseEntity.ok(Map.of(
+            "orderId", order.getId(),
+            "restaurant", restaurant.getName(),
+            "remainingMeals", subscription.getRemainingMeals(),
+            "mealsUsedToday", subscription.getMealsUsedToday(),
+            "restaurantId", restaurant.getId(),
+            "restaurantName", restaurant.getName(),
+            "message", "Meal successfully redeemed at " + restaurant.getName()
+    ));
+}
+
 
     // -------------------------
     // Get all subscriptions for a user

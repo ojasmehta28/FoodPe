@@ -1,6 +1,8 @@
 package com.foodpe.backend.controller;
 
+import com.foodpe.backend.model.Order;
 import com.foodpe.backend.model.Restaurant;
+import com.foodpe.backend.repository.OrderRepository;
 import com.foodpe.backend.repository.RestaurantRepository;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -12,9 +14,12 @@ import java.util.List;
 public class RestaurantController {
 
     private final RestaurantRepository restaurantRepository;
+    private final OrderRepository orderRepository;
 
-    public RestaurantController(RestaurantRepository restaurantRepository) {
+    public RestaurantController(RestaurantRepository restaurantRepository,
+                                OrderRepository orderRepository) {
         this.restaurantRepository = restaurantRepository;
+        this.orderRepository = orderRepository;
     }
 
     // DTO for create: client cannot send id
@@ -26,7 +31,9 @@ public class RestaurantController {
         public Double rating;
     }
 
-    // POST /api/restaurants  -> create new restaurant (no id from client)
+    // -------------------------
+    // Create new restaurant
+    // -------------------------
     @PostMapping
     public ResponseEntity<Restaurant> addRestaurant(@RequestBody CreateRestaurantRequest req) {
         Restaurant r = new Restaurant();
@@ -35,20 +42,62 @@ public class RestaurantController {
         r.setAddress(req.address);
         r.setCity(req.city);
         r.setRating(req.rating == null ? 0.0 : req.rating);
-        // Important: r.getId() is null here; save() will INSERT
+        r.setVerified(false); // new restaurants start unverified
         Restaurant saved = restaurantRepository.save(r);
         return ResponseEntity.ok(saved);
     }
 
-    // GET /api/restaurants/all
+    // -------------------------
+    // Get all restaurants
+    // -------------------------
     @GetMapping("/all")
     public List<Restaurant> getAllRestaurants() {
         return restaurantRepository.findAll();
     }
 
-    // GET /api/restaurants/city/{city}
+    // -------------------------
+    // Get restaurants by city
+    // -------------------------
     @GetMapping("/city/{city}")
     public List<Restaurant> getByCity(@PathVariable String city) {
         return restaurantRepository.findByCityIgnoreCase(city);
+    }
+
+    // -------------------------
+    // Get only verified restaurants
+    // -------------------------
+    @GetMapping("/verified")
+    public List<Restaurant> getVerifiedRestaurants() {
+        return restaurantRepository.findAll()
+                .stream()
+                .filter(Restaurant::isVerified)
+                .toList();
+    }
+
+    // -------------------------
+    // Verify/unverify restaurant (admin action)
+    // -------------------------
+    @PutMapping("/{id}/verify")
+    public ResponseEntity<?> verifyRestaurant(@PathVariable Long id, @RequestParam boolean verified) {
+        Restaurant r = restaurantRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Restaurant not found"));
+        r.setVerified(verified);
+        restaurantRepository.save(r);
+        return ResponseEntity.ok(
+                String.format("Restaurant %s has been %s", r.getName(), verified ? "verified" : "unverified")
+        );
+    }
+
+    // -------------------------
+    // Get orders served at this restaurant (for owner dashboard/reporting)
+    // -------------------------
+    @GetMapping("/{id}/orders")
+    public List<Order> getRestaurantOrders(@PathVariable Long id) {
+        Restaurant r = restaurantRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Restaurant not found"));
+        return orderRepository.findAll()
+                .stream()
+                .filter(o -> o.getRestaurant() != null && o.getRestaurant().getId().equals(id))
+                .toList();
     }
 }

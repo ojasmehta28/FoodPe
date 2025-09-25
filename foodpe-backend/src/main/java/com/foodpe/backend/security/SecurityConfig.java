@@ -13,6 +13,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
+import org.springframework.http.HttpMethod;
+
 @Configuration
 public class SecurityConfig {
 
@@ -23,24 +25,33 @@ public class SecurityConfig {
     private JwtAuthenticationFilter jwtAuthFilter;
 
     @Bean
-public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
-    http
+    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+        http
             .csrf(csrf -> csrf.disable())
             .authorizeHttpRequests(auth -> auth
-                    .requestMatchers("/api/auth/**").permitAll()
-                    .requestMatchers("/api/users/all").hasRole("ADMIN")
-                    .requestMatchers("/api/users/**").authenticated()
-                    .anyRequest().authenticated()
+                // 🔑 Auth endpoints (login/register) are public
+                .requestMatchers("/api/auth/**").permitAll()
+
+                // 🔑 User management
+                .requestMatchers("/api/users/all").hasRole("ADMIN")
+                .requestMatchers("/api/users/**").authenticated()
+
+                // 🔑 Restaurant endpoints
+                .requestMatchers(HttpMethod.POST, "/api/restaurants").hasAnyRole("ADMIN", "OWNER") // add new restaurant
+                .requestMatchers(HttpMethod.PUT, "/api/restaurants/**/verify").hasRole("ADMIN")     // verify/unverify
+                .requestMatchers(HttpMethod.GET, "/api/restaurants/verified").permitAll()           // public list
+                .requestMatchers(HttpMethod.GET, "/api/restaurants/city/**").permitAll()            // search by city
+                .requestMatchers(HttpMethod.GET, "/api/restaurants/all").hasRole("ADMIN")           // all restaurants
+
+                // 🔑 Everything else requires login
+                .anyRequest().authenticated()
             )
             .sessionManagement(sess -> sess.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authenticationProvider(authProvider())
             .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
 
-    return http.build();
-}
-
-
-
+        return http.build();
+    }
 
     @Bean
     public DaoAuthenticationProvider authProvider() {
