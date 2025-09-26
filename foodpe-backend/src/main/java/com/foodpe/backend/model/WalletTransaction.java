@@ -1,6 +1,8 @@
 package com.foodpe.backend.model;
 
 import jakarta.persistence.*;
+
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Entity
@@ -14,7 +16,9 @@ public class WalletTransaction {
     @JoinColumn(name = "wallet_id", nullable = false)
     private Wallet wallet;
 
-    private Double amount;
+    @Column(precision = 10, scale = 2)
+    private BigDecimal amount;
+
 
     @Enumerated(EnumType.STRING)
     private TransactionType type;  // CREDIT / DEBIT
@@ -34,8 +38,8 @@ public class WalletTransaction {
     public Wallet getWallet() { return wallet; }
     public void setWallet(Wallet wallet) { this.wallet = wallet; }
 
-    public Double getAmount() { return amount; }
-    public void setAmount(Double amount) { this.amount = amount; }
+    public BigDecimal getAmount() { return amount; }
+    public void setAmount(BigDecimal amount) { this.amount = amount; }
 
     public TransactionType getType() { return type; }
     public void setType(TransactionType type) { this.type = type; }

@@ -1,6 +1,8 @@
 package com.foodpe.backend.model;
 
 import jakarta.persistence.*;
+
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Entity
@@ -14,12 +16,14 @@ public class Wallet {
     @JoinColumn(name = "user_id", nullable = false, unique = true)
     private User user;  // Each user has one wallet
 
-    private Double balance = 0.0;  // default 0
+    @Column(precision = 12, scale = 2, nullable=false)
+    private BigDecimal balance = BigDecimal.ZERO;
+    // default 0
     private LocalDateTime lastUpdated;
 
     public Wallet() {}
 
-    public Wallet(User user, Double balance) {
+    public Wallet(User user, BigDecimal balance) {
         this.user = user;
         this.balance = balance;
         this.lastUpdated = LocalDateTime.now();
@@ -42,11 +46,11 @@ public class Wallet {
         this.user = user;
     }
 
-    public Double getBalance() {
+    public BigDecimal getBalance() {
         return balance;
     }
 
-    public void setBalance(Double balance) {
+    public void setBalance(BigDecimal balance) {
         this.balance = balance;
     }
 

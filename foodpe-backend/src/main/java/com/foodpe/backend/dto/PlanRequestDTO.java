@@ -7,15 +7,17 @@ public class PlanRequestDTO {
     private String name;
     private BigDecimal price;
     private Integer durationInDays;
+    private Integer mealCount;
 
     // Default constructor
     public PlanRequestDTO() {}
 
     // Parameterized constructor
-    public PlanRequestDTO(String name, BigDecimal price, Integer durationInDays) {
+    public PlanRequestDTO(String name, BigDecimal price, Integer durationInDays, Integer mealCount) {
         this.name = name;
         this.price = price;
         this.durationInDays = durationInDays;
+        this.mealCount = mealCount;
     }
 
     // Getters and Setters
@@ -43,12 +45,21 @@ public class PlanRequestDTO {
         this.durationInDays = durationInDays;
     }
 
+    public Integer getMealCount() {
+        return mealCount;
+    }
+
+    public void setMealCount(Integer mealCount){
+        this.mealCount = mealCount;
+    }
+
     @Override
     public String toString() {
         return "PlanRequestDTO{" +
                 "name='" + name + '\'' +
                 ", price=" + price +
                 ", durationInDays=" + durationInDays +
+                ", mealCount=" + mealCount +
                 '}';
     }
 }

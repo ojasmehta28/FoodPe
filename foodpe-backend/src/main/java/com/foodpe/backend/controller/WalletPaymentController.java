@@ -5,6 +5,7 @@ import com.foodpe.backend.repository.*;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.HashMap;
 
@@ -30,11 +31,11 @@ public class WalletPaymentController {
     @PostMapping("/pay")
     public ResponseEntity<?> payWithWallet(@RequestParam Long userId,
                                            @RequestParam Long subscriptionId,
-                                           @RequestParam Double amount) {
+                                           @RequestParam BigDecimal amount) {
         Wallet wallet = walletRepository.findByUserId(userId)
                 .orElseThrow(() -> new RuntimeException("Wallet not found for user"));
 
-        if (wallet.getBalance() < amount) {
+        if (wallet.getBalance() .compareTo(amount)< 0) {
             return ResponseEntity.badRequest().body("Insufficient wallet balance");
         }
 
@@ -42,7 +43,7 @@ public class WalletPaymentController {
                 .orElseThrow(() -> new RuntimeException("Subscription not found"));
 
         // Deduct from wallet
-        wallet.setBalance(wallet.getBalance() - amount);
+        wallet.setBalance(wallet.getBalance() .subtract(amount));
         walletRepository.save(wallet);
 
         // Record wallet transaction

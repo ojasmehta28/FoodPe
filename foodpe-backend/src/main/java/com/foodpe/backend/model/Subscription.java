@@ -1,6 +1,7 @@
 package com.foodpe.backend.model;
 
 import jakarta.persistence.*;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -11,14 +12,19 @@ public class Subscription {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    // ✅ Only linked to User, not Restaurant
+    // ✅ Linked to User
     @ManyToOne
+    @JoinColumn(name = "user_id", nullable = false)
     private User user;
+
+    // ✅ Linked to Plan (not just string)
+    @ManyToOne
+    @JoinColumn(name = "plan_id", nullable = false)
+    private Plan plan;
 
     @Enumerated(EnumType.STRING)
     private SubscriptionStatus status;
 
-    private String planType;        // e.g. "20-meals", "Monthly"
     private LocalDate startDate;
     private LocalDate endDate;
 
@@ -26,24 +32,26 @@ public class Subscription {
     private Integer mealsUsedToday;
     private LocalDate lastMealDate;
 
-    private Double price;
+    // ✅ BigDecimal for money
+    @Column(precision = 10, scale = 2)
+    private BigDecimal price;
 
     // ✅ Orders still connected
     @OneToMany(mappedBy = "subscription", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Order> orders;
 
-    // Getters and Setters
+    // --- Getters & Setters ---
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
 
     public User getUser() { return user; }
     public void setUser(User user) { this.user = user; }
 
+    public Plan getPlan() { return plan; }
+    public void setPlan(Plan plan) { this.plan = plan; }
+
     public SubscriptionStatus getStatus() { return status; }
     public void setStatus(SubscriptionStatus status) { this.status = status; }
-
-    public String getPlanType() { return planType; }
-    public void setPlanType(String planType) { this.planType = planType; }
 
     public LocalDate getStartDate() { return startDate; }
     public void setStartDate(LocalDate startDate) { this.startDate = startDate; }
@@ -60,8 +68,8 @@ public class Subscription {
     public LocalDate getLastMealDate() { return lastMealDate; }
     public void setLastMealDate(LocalDate lastMealDate) { this.lastMealDate = lastMealDate; }
 
-    public Double getPrice() { return price; }
-    public void setPrice(Double price) { this.price = price; }
+    public BigDecimal getPrice() { return price; }
+    public void setPrice(BigDecimal price) { this.price = price; }
 
     public List<Order> getOrders() { return orders; }
     public void setOrders(List<Order> orders) { this.orders = orders; }

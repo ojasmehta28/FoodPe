@@ -1,8 +1,10 @@
 package com.foodpe.backend.dto;
 
+import java.math.BigDecimal;
+
 public class WalletRequestDTO {
     private Long userId;
-    private Double amount;
+    private BigDecimal amount;
 
     public Long getUserId() {
         return userId;
@@ -12,11 +14,11 @@ public class WalletRequestDTO {
         this.userId = userId;
     }
 
-    public Double getAmount() {
+    public BigDecimal getAmount() {
         return amount;
     }
 
-    public void setAmount(Double amount) {
+    public void setAmount(BigDecimal amount) {
         this.amount = amount;
     }
 }

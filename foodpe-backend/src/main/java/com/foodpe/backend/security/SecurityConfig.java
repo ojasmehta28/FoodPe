@@ -32,6 +32,9 @@ public class SecurityConfig {
                 // 🔑 Auth endpoints (login/register) are public
                 .requestMatchers("/api/auth/**").permitAll()
 
+                // Allow CORS preflight requests (useful for browser testing)
+                .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+
                 // 🔑 User management
                 .requestMatchers("/api/users/all").hasRole("ADMIN")
                 .requestMatchers("/api/users/**").authenticated()
@@ -41,7 +44,20 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.PUT, "/api/restaurants/**/verify").hasRole("ADMIN")     // verify/unverify
                 .requestMatchers(HttpMethod.GET, "/api/restaurants/verified").permitAll()           // public list
                 .requestMatchers(HttpMethod.GET, "/api/restaurants/city/**").permitAll()            // search by city
-                .requestMatchers(HttpMethod.GET, "/api/restaurants/all").hasRole("ADMIN")           // all restaurants
+
+                // Make /api/restaurants/all public for listing (avoids 403 when no auth provided).
+                // If you intend this endpoint to be admin-only, change back to hasRole("ADMIN").
+                .requestMatchers(HttpMethod.GET, "/api/restaurants/all").permitAll()
+
+                // 🔑 Plan endpoints - FIXED ORDER: Specific rules first, general rules last
+                .requestMatchers(HttpMethod.GET, "/api/plans").permitAll()                          // GET all plans - public
+                .requestMatchers(HttpMethod.GET, "/api/plans/{id}").permitAll()                     // GET single plan - public
+                .requestMatchers(HttpMethod.POST, "/api/plans").hasRole("ADMIN")                    // CREATE plan - admin only
+                .requestMatchers(HttpMethod.PUT, "/api/plans/{id}").hasRole("ADMIN")                // UPDATE plan - admin only
+                .requestMatchers(HttpMethod.DELETE, "/api/plans/{id}").hasRole("ADMIN")             // DELETE plan - admin only
+
+                // 🔑 Subscription endpoints
+                .requestMatchers("/api/subscriptions/**").hasAnyRole("ADMIN", "USER")
 
                 // 🔑 Everything else requires login
                 .anyRequest().authenticated()

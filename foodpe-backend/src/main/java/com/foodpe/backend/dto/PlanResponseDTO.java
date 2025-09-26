@@ -11,6 +11,7 @@ public class PlanResponseDTO {
     private BigDecimal price;
     private Integer durationInDays;
     private Boolean isActive;
+    private Integer mealCount;
 
     // Default constructor
     public PlanResponseDTO() {}
@@ -22,6 +23,7 @@ public class PlanResponseDTO {
         this.price = plan.getPrice();
         this.durationInDays = plan.getDurationInDays();
         this.isActive = plan.getIsActive();
+        this.mealCount = plan.getMealCount();
     }
 
     // Getters and Setters
@@ -65,6 +67,14 @@ public class PlanResponseDTO {
         this.isActive = isActive;
     }
 
+    public Integer getMealCount() {
+        return mealCount;
+    }
+
+    public void setMealCount(Integer mealCount) {
+        this.mealCount = mealCount;
+    }
+
     @Override
     public String toString() {
         return "PlanResponseDTO{" +
@@ -73,6 +83,7 @@ public class PlanResponseDTO {
                 ", price=" + price +
                 ", durationInDays=" + durationInDays +
                 ", isActive=" + isActive +
+                ", mealCount=" + mealCount +
                 '}';
     }
 }

@@ -8,6 +8,7 @@ import com.foodpe.backend.repository.UserRepository;
 import com.foodpe.backend.repository.WalletRepository;
 import org.springframework.web.bind.annotation.*;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @RestController
@@ -29,7 +30,7 @@ public class WalletController {
 
         // check if already exists
         Wallet wallet = walletRepository.findByUserId(userId)
-                .orElse(new Wallet(user, 0.0));
+                .orElse(new Wallet(user, BigDecimal.ZERO));
 
         wallet.setLastUpdated(LocalDateTime.now());
         walletRepository.save(wallet);
@@ -43,7 +44,8 @@ public class WalletController {
         Wallet wallet = walletRepository.findByUserId(request.getUserId())
                 .orElseThrow();
 
-        wallet.setBalance(wallet.getBalance() + request.getAmount());
+        // use add() instead of +
+        wallet.setBalance(wallet.getBalance().add(request.getAmount()));
         wallet.setLastUpdated(LocalDateTime.now());
         walletRepository.save(wallet);
 
