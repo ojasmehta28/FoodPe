@@ -24,20 +24,10 @@ public class PlanService {
             throw new RuntimeException("Plan with name already exists: " + dto.getName());
         }
 
-        // Option 1: Using default constructor and setters
-        Plan plan = new Plan();
-        plan.setName(dto.getName());
-        plan.setPrice(dto.getPrice());
-        plan.setDurationInDays(dto.getDurationInDays());
-        plan.setMealCount(dto.getMealCount());
+        Plan plan = new Plan(dto.getName(), dto.getPrice(), dto.getDurationInDays(), dto.getMealCount());
         plan.setIsActive(true);
-        
+
         return new PlanResponseDTO(planRepository.save(plan));
-        
-        // Option 2: If constructor with all parameters:
-        // Plan plan = new Plan(dto.getName(), dto.getPrice(), dto.getDurationInDays(), dto.getMealCount());
-        // plan.setIsActive(true);
-        // return new PlanResponseDTO(planRepository.save(plan));
     }
 
     // Get all active plans
