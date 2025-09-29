@@ -3,7 +3,7 @@ package com.foodpe.backend.dto;
 public class SubscriptionRequest {
     private Long userId;
     private Long planId;
-    private Integer mealsIncluded; // optional override (else use default from plan)
+    private Integer mealsIncluded; // optional override (else default from plan)
 
     public Long getUserId() { return userId; }
     public void setUserId(Long userId) { this.userId = userId; }
@@ -14,3 +14,4 @@ public class SubscriptionRequest {
     public Integer getMealsIncluded() { return mealsIncluded; }
     public void setMealsIncluded(Integer mealsIncluded) { this.mealsIncluded = mealsIncluded; }
 }
+        

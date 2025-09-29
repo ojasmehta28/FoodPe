@@ -27,8 +27,10 @@ public class Plan {
     @Column(nullable = false)
     private Boolean isActive = true;
 
-    public Plan() {}
+    // Default no-args constructor required by JPA/Hibernate
+    public Plan() {} 
 
+    // Main constructor - requires 4 arguments: name, price, duration, mealCount
     public Plan(String name, BigDecimal price, Integer durationInDays, Integer mealCount) {
         this.name = name;
         this.price = price;

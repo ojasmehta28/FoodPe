@@ -12,7 +12,7 @@ public class WalletTransaction {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @ManyToOne
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "wallet_id", nullable = false)
     private Wallet wallet;
 
@@ -22,6 +22,8 @@ public class WalletTransaction {
 
     @Enumerated(EnumType.STRING)
     private TransactionType type;  // CREDIT / DEBIT
+
+    
 
     private String description;    // e.g. "Added money", "Monthly Subscription"
 

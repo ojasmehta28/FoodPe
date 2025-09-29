@@ -12,12 +12,12 @@ public class Subscription {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    // ✅ Linked to User
+    // Linked to User
     @ManyToOne
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
 
-    // ✅ Linked to Plan (not just string)
+    // Linked to Plan
     @ManyToOne
     @JoinColumn(name = "plan_id", nullable = false)
     private Plan plan;
@@ -32,11 +32,9 @@ public class Subscription {
     private Integer mealsUsedToday;
     private LocalDate lastMealDate;
 
-    // ✅ BigDecimal for money
     @Column(precision = 10, scale = 2)
     private BigDecimal price;
 
-    // ✅ Orders still connected
     @OneToMany(mappedBy = "subscription", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Order> orders;
 

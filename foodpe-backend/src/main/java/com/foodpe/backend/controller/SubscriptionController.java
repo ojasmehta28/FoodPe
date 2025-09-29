@@ -2,8 +2,10 @@ package com.foodpe.backend.controller;
 
 import com.foodpe.backend.dto.MealScanRequest;
 import com.foodpe.backend.dto.SubscriptionRequest;
+import com.foodpe.backend.dto.SubscriptionResponseDTO;
 import com.foodpe.backend.model.*;
 import com.foodpe.backend.repository.*;
+import com.foodpe.backend.service.SubscriptionService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
@@ -18,79 +20,37 @@ import java.util.stream.Collectors;
 @RequestMapping("/api/subscriptions")
 public class SubscriptionController {
 
+    private final SubscriptionService subscriptionService;
     private final SubscriptionRepository subscriptionRepository;
     private final UserRepository userRepository;
     private final RestaurantRepository restaurantRepository;
     private final WalletRepository walletRepository;
     private final WalletTransactionRepository walletTransactionRepository;
     private final OrderRepository orderRepository;
-    private final PlanRepository planRepository;
 
-    public SubscriptionController(SubscriptionRepository subscriptionRepository,
-                                  UserRepository userRepository,
-                                  RestaurantRepository restaurantRepository,
-                                  WalletRepository walletRepository,
-                                  WalletTransactionRepository walletTransactionRepository,
-                                  OrderRepository orderRepository,
-                                  PlanRepository planRepository) {
+    public SubscriptionController(
+            SubscriptionService subscriptionService,
+            SubscriptionRepository subscriptionRepository,
+            UserRepository userRepository,
+            RestaurantRepository restaurantRepository,
+            WalletRepository walletRepository,
+            WalletTransactionRepository walletTransactionRepository,
+            OrderRepository orderRepository) {
+        this.subscriptionService = subscriptionService;
         this.subscriptionRepository = subscriptionRepository;
         this.userRepository = userRepository;
         this.restaurantRepository = restaurantRepository;
         this.walletRepository = walletRepository;
         this.walletTransactionRepository = walletTransactionRepository;
         this.orderRepository = orderRepository;
-        this.planRepository = planRepository;
     }
 
     // -------------------------
-    // Create new subscription (linked to Plan)
+    // Create new subscription
     // -------------------------
     @PostMapping
-    public Subscription createSubscription(@RequestBody SubscriptionRequest request) {
-        User user = userRepository.findById(request.getUserId())
-                .orElseThrow(() -> new RuntimeException("User not found"));
-
-        Plan plan = planRepository.findById(request.getPlanId())
-                .orElseThrow(() -> new RuntimeException("Plan not found"));
-
-        Wallet wallet = walletRepository.findByUserId(user.getId())
-                .orElseThrow(() -> new RuntimeException("Wallet not found for user"));
-
-        // ✅ Check wallet balance
-        if (wallet.getBalance().compareTo(plan.getPrice()) < 0) {
-            throw new RuntimeException("Insufficient balance in wallet. Please recharge!");
-        }
-
-        // ✅ Deduct plan price
-        wallet.setBalance(wallet.getBalance().subtract(plan.getPrice()));
-        walletRepository.save(wallet);
-
-        WalletTransaction transaction = new WalletTransaction();
-        transaction.setWallet(wallet);
-        transaction.setAmount(plan.getPrice());
-        transaction.setType(TransactionType.DEBIT);
-        transaction.setDescription("Subscription payment for plan: " + plan.getName());
-        transaction.setTimestamp(LocalDateTime.now());
-        walletTransactionRepository.save(transaction);
-
-        // ✅ Create subscription
-        Subscription subscription = new Subscription();
-        subscription.setUser(user);
-        subscription.setPlan(plan);
-        // REMOVED: subscription.setPlanType(plan.getName()); // This method doesn't exist
-        subscription.setStartDate(LocalDate.now());
-        subscription.setEndDate(LocalDate.now().plusDays(plan.getDurationInDays()));
-        subscription.setStatus(SubscriptionStatus.ACTIVE);
-        subscription.setPrice(plan.getPrice());
-        
-        // Use plan's mealCount if available, otherwise use request value or default to 20
-        Integer remainingMeals = plan.getMealCount() != null ? plan.getMealCount() : 
-                                (request.getMealsIncluded() != null ? request.getMealsIncluded() : 20);
-        subscription.setRemainingMeals(remainingMeals);
-        subscription.setMealsUsedToday(0);
-        subscription.setLastMealDate(null);
-
-        return subscriptionRepository.save(subscription);
+    public SubscriptionResponseDTO createSubscription(@RequestBody SubscriptionRequest request) {
+        return subscriptionService.createSubscription(request);
     }
 
     // -------------------------
