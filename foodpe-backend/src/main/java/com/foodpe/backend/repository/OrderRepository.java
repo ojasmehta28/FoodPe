@@ -7,6 +7,7 @@ import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface OrderRepository extends JpaRepository<Order, Long> {
@@ -15,4 +16,7 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
             LocalDate startOfDay,
             LocalDate endOfDay
     );
+    List<Order> findByRestaurantId(Long restaurantId);
+    Optional<Order> findByIdAndRestaurantId(Long id, Long restaurantId);
+    List<Order> findBySubscriptionUserId(Long userId);
 }

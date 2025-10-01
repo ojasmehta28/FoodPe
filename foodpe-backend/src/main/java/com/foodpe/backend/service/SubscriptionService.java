@@ -1,6 +1,7 @@
 package com.foodpe.backend.service;
 
 import com.foodpe.backend.dto.MealScanRequest;
+import com.foodpe.backend.dto.ScanResponseDTO;
 import com.foodpe.backend.dto.SubscriptionRequest;
 import com.foodpe.backend.dto.SubscriptionResponseDTO;
 import com.foodpe.backend.model.*;
@@ -85,76 +86,76 @@ public class SubscriptionService {
 
     // ✅ NEW: QR Scan
     @Transactional
-    public ResponseEntity<?> scanMeal(MealScanRequest request) {
-        if (request.getSubscriptionId() == null) {
-            return ResponseEntity.badRequest().body(Map.of("error", "subscriptionId is required"));
-        }
-        if (request.getRestaurantId() == null) {
-            return ResponseEntity.badRequest().body(Map.of("error", "restaurantId is required"));
-        }
-
-        Subscription subscription = subscriptionRepository.findById(request.getSubscriptionId())
-                .orElseThrow(() -> new RuntimeException("Subscription not found"));
-
-        if (request.getUserId() != null && !subscription.getUser().getId().equals(request.getUserId())) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Subscription does not belong to this user"));
-        }
-
-        Restaurant restaurant = restaurantRepository.findById(request.getRestaurantId())
-                .orElseThrow(() -> new RuntimeException("Restaurant not found"));
-
-        if (!restaurant.isVerified()) {
-            return ResponseEntity.badRequest().body(Map.of("error", "This restaurant is not verified. Meal scan not allowed."));
-        }
-
-        LocalDate today = LocalDate.now();
-
-        if (subscription.getStatus() != SubscriptionStatus.ACTIVE ||
-                (subscription.getStartDate() != null && subscription.getStartDate().isAfter(today)) ||
-                (subscription.getEndDate() != null && subscription.getEndDate().isBefore(today))) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Subscription is not active or expired"));
-        }
-
-        int mealsUsedToday = (subscription.getMealsUsedToday() == null) ? 0 : subscription.getMealsUsedToday();
-        int remainingMeals = (subscription.getRemainingMeals() == null) ? 0 : subscription.getRemainingMeals();
-
-        if (subscription.getLastMealDate() == null || subscription.getLastMealDate().isBefore(today)) {
-            mealsUsedToday = 0;
-            subscription.setMealsUsedToday(0);
-            subscription.setLastMealDate(today);
-        }
-
-        if (mealsUsedToday >= 1) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Daily meal limit reached (1 per day). Try again tomorrow."));
-        }
-
-        if (remainingMeals <= 0) {
-            return ResponseEntity.badRequest().body(Map.of("error", "No meals remaining in subscription"));
-        }
-
-        // Deduct meal
-        subscription.setRemainingMeals(remainingMeals - 1);
-        subscription.setMealsUsedToday(mealsUsedToday + 1);
-        subscription.setLastMealDate(today);
-        subscriptionRepository.save(subscription);
-
-        // Record Order
-        Order order = new Order();
-        order.setSubscription(subscription);
-        order.setRestaurant(restaurant);
-        order.setOrderTime(LocalDateTime.now());
-        order.setStatus(OrderStatus.SUCCESS);
-        orderRepository.save(order);
-
-        // ✅ Response to user
-        return ResponseEntity.ok(Map.of(
-                "orderId", order.getId(),
-                "restaurant", restaurant.getName(),
-                "remainingMeals", subscription.getRemainingMeals(),
-                "mealsUsedToday", subscription.getMealsUsedToday(),
-                "restaurantId", restaurant.getId(),
-                "restaurantName", restaurant.getName(),
-                "message", "Meal successfully redeemed at " + restaurant.getName()
-        ));
+public ScanResponseDTO scanMeal(MealScanRequest request) {
+    if (request.getSubscriptionId() == null) {
+        throw new RuntimeException("subscriptionId is required");
     }
+    if (request.getRestaurantId() == null) {
+        throw new RuntimeException("restaurantId is required");
+    }
+
+    Subscription subscription = subscriptionRepository.findById(request.getSubscriptionId())
+            .orElseThrow(() -> new RuntimeException("Subscription not found"));
+
+    if (request.getUserId() != null && !subscription.getUser().getId().equals(request.getUserId())) {
+        throw new RuntimeException("Subscription does not belong to this user");
+    }
+
+    Restaurant restaurant = restaurantRepository.findById(request.getRestaurantId())
+            .orElseThrow(() -> new RuntimeException("Restaurant not found"));
+
+    if (!restaurant.isVerified()) {
+        throw new RuntimeException("This restaurant is not verified. Meal scan not allowed.");
+    }
+
+    LocalDate today = LocalDate.now();
+
+    if (subscription.getStatus() != SubscriptionStatus.ACTIVE ||
+            (subscription.getStartDate() != null && subscription.getStartDate().isAfter(today)) ||
+            (subscription.getEndDate() != null && subscription.getEndDate().isBefore(today))) {
+        throw new RuntimeException("Subscription is not active or expired");
+    }
+
+    int mealsUsedToday = (subscription.getMealsUsedToday() == null) ? 0 : subscription.getMealsUsedToday();
+    int remainingMeals = (subscription.getRemainingMeals() == null) ? 0 : subscription.getRemainingMeals();
+
+    if (subscription.getLastMealDate() == null || subscription.getLastMealDate().isBefore(today)) {
+        mealsUsedToday = 0;
+        subscription.setMealsUsedToday(0);
+        subscription.setLastMealDate(today);
+    }
+
+    if (mealsUsedToday >= 1) {
+        throw new RuntimeException("Daily meal limit reached (1 per day). Try again tomorrow.");
+    }
+
+    if (remainingMeals <= 0) {
+        throw new RuntimeException("No meals remaining in subscription");
+    }
+
+    // Deduct meal
+    subscription.setRemainingMeals(remainingMeals - 1);
+    subscription.setMealsUsedToday(mealsUsedToday + 1);
+    subscription.setLastMealDate(today);
+    subscriptionRepository.save(subscription);
+
+    // Record Order
+    Order order = new Order();
+    order.setSubscription(subscription);
+    order.setRestaurant(restaurant);
+    order.setOrderTime(LocalDateTime.now());
+    order.setStatus(OrderStatus.COMPLETED);
+    orderRepository.save(order);
+
+    // ✅ Return DTO instead of Map
+    return new ScanResponseDTO(
+            order.getId(),
+            restaurant.getId(),
+            restaurant.getName(),
+            subscription.getRemainingMeals(),
+            subscription.getMealsUsedToday(),
+            "Meal successfully redeemed at " + restaurant.getName()
+    );
+}
+
 }

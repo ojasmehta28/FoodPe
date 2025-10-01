@@ -18,6 +18,9 @@ public class Menu {
     private String description;
 
     private BigDecimal price;
+    private String name;
+
+    
 
     // Many menu items belong to ONE restaurant
     @ManyToOne
@@ -48,4 +51,11 @@ public class Menu {
 
     public Restaurant getRestaurant() { return restaurant; }
     public void setRestaurant(Restaurant restaurant) { this.restaurant = restaurant; }
+
+    public String getName() {
+        return name;
+    }
+    public void setName(String name) {
+        this.name = name;
+    }
 }

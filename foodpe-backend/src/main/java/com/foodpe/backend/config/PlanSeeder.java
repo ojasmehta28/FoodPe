@@ -3,30 +3,37 @@ package com.foodpe.backend.config;
 import com.foodpe.backend.model.Plan;
 import com.foodpe.backend.repository.PlanRepository;
 import org.springframework.boot.CommandLineRunner;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
+import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
-import java.util.List;
 
-@Configuration
-public class PlanSeeder {
+@Component
+public class PlanSeeder implements CommandLineRunner {
 
-    @Bean
-    CommandLineRunner initPlans(PlanRepository planRepository) {
-        return args -> {
-            if (planRepository.count() == 0) {
-                // mealCount is set equal to durationInDays (1 meal/day).
-                Plan weekly = new Plan("Weekly", BigDecimal.valueOf(700), 7, 7);
-                Plan monthly = new Plan("Monthly", BigDecimal.valueOf(1500), 30, 30);
-                Plan quarterly = new Plan("Quarterly", BigDecimal.valueOf(4000), 90, 90);
-                
+    private final PlanRepository planRepository;
 
-                planRepository.saveAll(List.of(weekly, monthly, quarterly));
-                System.out.println("✅ Default subscription plans created");
-            } else {
-                System.out.println("ℹ️ Plans already exist, skipping seeding.");
-            }
-        };
+    public PlanSeeder(PlanRepository planRepository) {
+        this.planRepository = planRepository;
+    }
+
+    @Override
+    public void run(String... args) throws Exception {
+        // Monthly (30 days, 25 meals)
+        if (planRepository.findByName("Monthly-25").isEmpty()) {
+            Plan monthly = new Plan("Monthly-25", BigDecimal.valueOf(2500.00), 30, 25);
+            planRepository.save(monthly);
+        }
+
+        // Quarterly (90 days, 80 meals)
+        if (planRepository.findByName("Quarterly-80").isEmpty()) {
+            Plan quarterly = new Plan("Quarterly-80", BigDecimal.valueOf(1400.00), 90, 80);
+            planRepository.save(quarterly);
+        }
+
+        // Weekly (7 days, 6 meals)
+        if (planRepository.findByName("Weekly-6").isEmpty()) {
+            Plan weekly = new Plan("Weekly-6", BigDecimal.valueOf(600.00), 7, 5);
+            planRepository.save(weekly);
+        }
     }
 }
