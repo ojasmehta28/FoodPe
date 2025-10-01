@@ -1,12 +1,16 @@
 package com.foodpe.backend.dto;
 
 import java.math.BigDecimal;
-
+import jakarta.validation.constraints.NotNull;
 public class PlanRequestDTO {
 
+    @NotNull(message = "name is required")
     private String name;
+    @NotNull(message = "price is required")
     private BigDecimal price;
+    @NotNull(message = "durationInDays is required")
     private Integer durationInDays;
+    @NotNull(message = "mealCount is required")
     private Integer mealCount;
 
     // Default constructor

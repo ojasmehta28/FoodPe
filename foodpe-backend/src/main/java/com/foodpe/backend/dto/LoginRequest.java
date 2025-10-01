@@ -1,7 +1,11 @@
 package com.foodpe.backend.dto;
 
+import jakarta.validation.constraints.NotNull;
+
 public class LoginRequest {
+    @NotNull(message = "phone is required")
     private String phone;
+    @NotNull(message = "password is required") 
     private String password;
 
     public String getPhone() { return phone; }

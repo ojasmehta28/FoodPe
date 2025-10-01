@@ -3,14 +3,21 @@ package com.foodpe.backend.dto;
 
 import com.foodpe.backend.model.Plan;
 import java.math.BigDecimal;
+import jakarta.validation.constraints.NotNull;
 
 public class PlanResponseDTO {
 
+    @NotNull(message = "id is required")
     private Long id;
+    @NotNull(message = "name is required")
     private String name;
+    @NotNull(message = "price is required")
     private BigDecimal price;
+    @NotNull(message = "durationInDays is required")
     private Integer durationInDays;
+    @NotNull(message = "isActive is required")
     private Boolean isActive;
+    @NotNull(message = "mealCount is required")
     private Integer mealCount;
 
     // Default constructor

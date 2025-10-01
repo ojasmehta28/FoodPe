@@ -1,9 +1,17 @@
 package com.foodpe.backend.dto;
 
+import jakarta.validation.constraints.NotNull;
+import lombok.Data;
+
+@Data
 public class MealScanRequest {
+
+    @NotNull(message = "userId is required")
     private Long subscriptionId;
+    @NotNull(message = "restaurantId is required")
     private Long userId; 
-    private Long restaurantId;  // Add this field for restaurant selection
+    @NotNull(message = "restaurantId is required")
+    private Long restaurantId;  
 
     // Getters & Setters
     public Long getSubscriptionId() { return subscriptionId; }

@@ -1,9 +1,12 @@
 package com.foodpe.backend.dto;
 
 import java.math.BigDecimal;
+import jakarta.validation.constraints.NotNull;
 
 public class WalletRequestDTO {
+    @NotNull(message = "userId is required")
     private Long userId;
+    @NotNull(message = "amount is required")
     private BigDecimal amount;
 
     public Long getUserId() {

@@ -1,11 +1,16 @@
 package com.foodpe.backend.dto;
 
 import java.util.List;
+import jakarta.validation.constraints.NotNull;
 
 public class OrderRequestDTO {
+    @NotNull(message = "userId is required")
     private Long userId;
+    @NotNull(message = "restaurantId is required")
     private Long restaurantId;
-    private String paymentMethod; // WALLET or SUBSCRIPTION
+    @NotNull(message = "paymentMethod is required")
+    private String paymentMethod;
+    @NotNull(message ="items is required") 
     private List<OrderItemDTO> items;
 
     // Inner DTO for items

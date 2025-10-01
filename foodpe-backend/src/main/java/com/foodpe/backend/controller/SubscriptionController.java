@@ -132,7 +132,7 @@ public class SubscriptionController {
     public Subscription cancelSubscription(@PathVariable Long id) {
         Subscription subscription = subscriptionRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Subscription not found with id: " + id));
-        subscription.setStatus(SubscriptionStatus.CANCELLED);
+        subscription.setStatus(SubscriptionStatus.CANCELED);
 
         if (subscription.getPrice() == null || subscription.getPrice().compareTo(BigDecimal.ZERO) <= 0) {
             throw new RuntimeException("Subscription price invalid, cannot process refund.");
@@ -173,6 +173,7 @@ public class SubscriptionController {
         if (request.getRestaurantId() == null) {
             return ResponseEntity.badRequest().body(Map.of("error", "restaurantId is required"));
         }
+        
 
         Subscription subscription = subscriptionRepository.findById(request.getSubscriptionId())
                 .orElseThrow(() -> new RuntimeException("Subscription not found"));
@@ -208,6 +209,7 @@ public class SubscriptionController {
         } catch (Exception ex) {
             // reflection issues -> fallback allow (do not block dev)
         }
+        
 
         LocalDate today = LocalDate.now();
 

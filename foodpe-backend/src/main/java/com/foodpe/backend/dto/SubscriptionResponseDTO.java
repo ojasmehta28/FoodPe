@@ -5,16 +5,29 @@ import com.foodpe.backend.model.SubscriptionStatus;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import jakarta.validation.constraints.NotNull;
 
 public class SubscriptionResponseDTO {
-    private Long id;
+    @NotNull(message = "id is required")
+    private Long id; //
+    @NotNull(message = "userId is required")
     private Long userId;
+    @NotNull(message = "planId is required")
     private Long planId;
+    @NotNull(message = "status is required")
     private SubscriptionStatus status;
-    private LocalDate startDate;
-    private LocalDate endDate;
-    private Integer remainingMeals;
-    private BigDecimal price;
+    @NotNull(message = "startDate is required")
+    private LocalDate startDate; //
+    @NotNull(message = "endDate is required")
+    private LocalDate endDate; //
+    @NotNull(message = "remainingMeals is required")
+    private Integer remainingMeals; //
+    @NotNull(message = "price is required")
+    private BigDecimal price; //
+    @NotNull(message = "mealsRemaining is required")
+    private Integer mealsRemaining;
+    @NotNull(message = "planType is required")
+    private String planType;
 
     public SubscriptionResponseDTO(Subscription subscription) {
         this.id = subscription.getId();
@@ -25,6 +38,8 @@ public class SubscriptionResponseDTO {
         this.endDate = subscription.getEndDate();
         this.remainingMeals = subscription.getRemainingMeals();
         this.price = subscription.getPrice();
+        this.mealsRemaining = subscription.getMealsRemaining();
+        this.planType = subscription.getPlanType();
     }
 
     // --- Getters & Setters ---
@@ -51,4 +66,10 @@ public class SubscriptionResponseDTO {
 
     public BigDecimal getPrice() { return price; }
     public void setPrice(BigDecimal price) { this.price = price; }
+
+    public Integer getMealsRemaining() { return mealsRemaining; }
+    public void setMealsRemaining(Integer mealsRemaining) { this.mealsRemaining = mealsRemaining; }
+
+    public String getPlanType() { return planType; }
+    public void setPlanType(String planType) { this.planType = planType; }
 }

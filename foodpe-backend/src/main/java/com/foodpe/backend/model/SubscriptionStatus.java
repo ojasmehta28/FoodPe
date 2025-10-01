@@ -1,8 +1,12 @@
 package com.foodpe.backend.model;
 
+/**
+ * Defines the lifecycle status of a user subscription.
+ */
 public enum SubscriptionStatus {
     ACTIVE,
     PAUSED,
-    CANCELLED,
-    EXPIRED
+    EXPIRED,
+    CANCELED,
+    PENDING_PAYMENT
 }

@@ -1,10 +1,14 @@
 package com.foodpe.backend.dto;
 
 import java.math.BigDecimal;
+import jakarta.validation.constraints.NotNull;
 
 public class MenuRequestDTO {
+    @NotNull(message = "itemName is required")
     private String itemName;
+    @NotNull(message = "description is required")
     private String description;
+    @NotNull(message = "price is required")
     private BigDecimal price;
 
     // Getters & Setters

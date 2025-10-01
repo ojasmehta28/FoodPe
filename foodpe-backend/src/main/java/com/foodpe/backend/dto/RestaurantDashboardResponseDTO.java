@@ -2,12 +2,18 @@ package com.foodpe.backend.dto;
 
 import java.math.BigDecimal;
 import java.util.List;
+import jakarta.validation.constraints.NotNull;
 
 public class RestaurantDashboardResponseDTO {
+    @NotNull(message = "restaurantId is required")
     private Long restaurantId;
+    @NotNull(message = "restaurantName is required")
     private String restaurantName;
+    @NotNull(message = "totalOrders is required")
     private Integer totalOrders;
+    @NotNull(message = "successfulOrders is required")
     private Integer successfulOrders;
+    @NotNull(message = "totalEarnings is required")
     private BigDecimal totalEarnings;
     private List<OrderSummary> recentOrders;
 

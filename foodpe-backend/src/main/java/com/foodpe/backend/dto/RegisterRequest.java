@@ -1,14 +1,21 @@
 package com.foodpe.backend.dto;
 
 import com.foodpe.backend.model.Role;
+import jakarta.validation.constraints.NotNull;
 
 public class RegisterRequest {
+    @NotNull(message = "phone is required")
     private String phone;
+    @NotNull(message = "email is required")
     private String email;
+    @NotNull(message = "name is required")
     private String name;
+    @NotNull(message = "address is required")
     private String address;
+    @NotNull(message = "password is required")
     private String password;
-    private Role role; // optional
+    @NotNull(message = "role is required")
+    private Role role;
 
     // getters + setters
     public String getPhone() { return phone; }

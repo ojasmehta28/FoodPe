@@ -149,13 +149,14 @@ public ScanResponseDTO scanMeal(MealScanRequest request) {
 
     // ✅ Return DTO instead of Map
     return new ScanResponseDTO(
-            order.getId(),
-            restaurant.getId(),
-            restaurant.getName(),
-            subscription.getRemainingMeals(),
-            subscription.getMealsUsedToday(),
-            "Meal successfully redeemed at " + restaurant.getName()
-    );
+        order.getId(),
+        subscription.getId(),   
+        restaurant.getId(),
+        restaurant.getName(),
+        subscription.getRemainingMeals(),
+        subscription.getMealsUsedToday(),
+        "Meal successfully redeemed at " + restaurant.getName()
+);
 }
 
 }

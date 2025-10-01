@@ -28,9 +28,12 @@ public class Subscription {
     private LocalDate startDate;
     private LocalDate endDate;
 
-    private Integer remainingMeals;
-    private Integer mealsUsedToday;
-    private LocalDate lastMealDate;
+    private Integer remainingMeals;   // total meals left in the plan
+    private Integer mealsUsedToday;   // number of meals consumed today
+    private LocalDate lastMealDate;   // last day a meal was consumed
+
+    private String planType;          // e.g., Weekly / Monthly
+    private Integer mealsRemaining;   // redundant with remainingMeals, but kept for DTO mapping
 
     @Column(precision = 10, scale = 2)
     private BigDecimal price;
@@ -60,7 +63,15 @@ public class Subscription {
     public Integer getRemainingMeals() { return remainingMeals; }
     public void setRemainingMeals(Integer remainingMeals) { this.remainingMeals = remainingMeals; }
 
-    public Integer getMealsUsedToday() { return mealsUsedToday; }
+    /**
+     * Ensures mealsUsedToday resets daily.
+     */
+    public Integer getMealsUsedToday() {
+        if (this.lastMealDate == null || !this.lastMealDate.isEqual(LocalDate.now())) {
+            return 0;
+        }
+        return mealsUsedToday;
+    }
     public void setMealsUsedToday(Integer mealsUsedToday) { this.mealsUsedToday = mealsUsedToday; }
 
     public LocalDate getLastMealDate() { return lastMealDate; }
@@ -71,4 +82,10 @@ public class Subscription {
 
     public List<Order> getOrders() { return orders; }
     public void setOrders(List<Order> orders) { this.orders = orders; }
+
+    public String getPlanType() { return this.planType; }
+    public void setPlanType(String planType) { this.planType = planType; }
+
+    public Integer getMealsRemaining() { return this.mealsRemaining; }
+    public void setMealsRemaining(Integer mealsRemaining) { this.mealsRemaining = mealsRemaining; }
 }

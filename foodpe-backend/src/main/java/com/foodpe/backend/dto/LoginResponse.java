@@ -1,9 +1,15 @@
 package com.foodpe.backend.dto;
 
+import jakarta.validation.constraints.NotNull;
+
 public class LoginResponse {
+
     private String token;
+    @NotNull (message = "userId is required")
     private Long userId;
+    @NotNull (message = "phone is required")
     private String phone;
+    @NotNull (message = "role is required")
     private String role;
 
     public LoginResponse(String token, Long userId, String phone, String role) {

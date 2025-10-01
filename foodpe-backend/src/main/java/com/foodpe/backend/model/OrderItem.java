@@ -1,6 +1,7 @@
 package com.foodpe.backend.model;
 
 import jakarta.persistence.*;
+import java.math.BigDecimal;
 
 @Entity
 @Table(name = "order_items")
@@ -20,7 +21,9 @@ public class OrderItem {
 
     private int quantity;
 
-    private Double price; // total price for this item (menu.price * quantity)
+    // Store internally as BigDecimal but expose as Double (for compatibility)
+    @Column(precision = 10, scale = 2)
+    private BigDecimal price = BigDecimal.ZERO; 
 
     // Getters and Setters
     public Long getId() { return id; }
@@ -35,6 +38,17 @@ public class OrderItem {
     public int getQuantity() { return quantity; }
     public void setQuantity(int quantity) { this.quantity = quantity; }
 
-    public Double getPrice() { return price; }
-    public void setPrice(Double price) { this.price = price; }
+    // ✅ Getter returns Double for compatibility
+    public Double getPrice() { 
+        return price != null ? price.doubleValue() : null; 
+    }
+
+    // ✅ Setter accepts Double but stores safely as BigDecimal
+    public void setPrice(Double price) { 
+        this.price = price != null ? BigDecimal.valueOf(price) : BigDecimal.ZERO; 
+    }
+
+    // Optional: add BigDecimal accessors (no harm, but useful for future finance logic)
+    public BigDecimal getPriceAsBigDecimal() { return price; }
+    public void setPriceAsBigDecimal(BigDecimal price) { this.price = price; }
 }

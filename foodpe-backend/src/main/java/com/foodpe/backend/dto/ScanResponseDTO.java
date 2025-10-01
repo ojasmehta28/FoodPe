@@ -3,17 +3,25 @@ package com.foodpe.backend.dto;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import jakarta.validation.constraints.NotNull;
 
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
 public class ScanResponseDTO {
+    @NotNull(message = "orderId is required")
     private Long orderId;
+    @NotNull(message = "subscriptionId is required")
     private Long subscriptionId;
+    @NotNull(message = "restaurantId is required")
     private Long restaurantId;
+    @NotNull(message = "restaurantName is required")
     private String restaurantName;
+    @NotNull(message = "remainingMeals is required")
     private Integer remainingMeals;
+    @NotNull(message = "mealsUsedToday is required")
     private Integer mealsUsedToday;
+    @NotNull(message = "message is required")
     private String message;
 
     // public ScanResponseDTO(Long orderId, Long subscriptionId, Long restaurantId, String restaurantName,

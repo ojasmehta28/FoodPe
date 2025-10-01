@@ -1,13 +1,20 @@
 package com.foodpe.backend.dto;
 
 import java.math.BigDecimal;
+import jakarta.validation.constraints.NotNull;
 
 public class WalletPaymentRequest {
+    @NotNull(message = "userId is required")
     private Long userId;
+    @NotNull(message = "restaurantId is required")
     private Long restaurantId;
+    @NotNull(message = "planType is required")
     private String planType;
-    private BigDecimal price; // Changed from Double → BigDecimal
-    private String description;  
+    @NotNull(message = "price is required")
+    private BigDecimal price; 
+    @NotNull(message = "description is required")
+    private String description;
+    @NotNull(message = "mealsIncluded is required")  
     private Integer mealsIncluded;
 
     // Getters & Setters
