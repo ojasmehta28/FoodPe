@@ -1,71 +1,62 @@
 package com.foodpe.backend.controller;
 
-import com.foodpe.backend.model.*;
-import com.foodpe.backend.repository.*;
+import com.foodpe.backend.exception.ResourceNotFoundException;
+import com.foodpe.backend.model.Subscription;
+import com.foodpe.backend.service.WalletService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.util.HashMap;
 
+/**
+ * Handles subscription payment using wallet balance.
+ * All core transaction logic is delegated to the WalletService.
+ */
 @RestController
 @RequestMapping("/api/wallet-payments")
 public class WalletPaymentController {
 
-    private final WalletRepository walletRepository;
-    private final WalletTransactionRepository walletTransactionRepository;
-    private final SubscriptionRepository subscriptionRepository;
+    private final WalletService walletService;
 
-    public WalletPaymentController(WalletRepository walletRepository,
-                                   WalletTransactionRepository walletTransactionRepository,
-                                   SubscriptionRepository subscriptionRepository) {
-        this.walletRepository = walletRepository;
-        this.walletTransactionRepository = walletTransactionRepository;
-        this.subscriptionRepository = subscriptionRepository;
+    @Autowired
+    public WalletPaymentController(WalletService walletService) {
+        this.walletService = walletService;
     }
 
     /**
-     * Pay for subscription using wallet balance
+     * Pay for subscription using wallet balance.
+     * POST /api/wallet-payments/pay?userId=...&subscriptionId=...&amount=...
      */
     @PostMapping("/pay")
     public ResponseEntity<?> payWithWallet(@RequestParam Long userId,
                                            @RequestParam Long subscriptionId,
                                            @RequestParam BigDecimal amount) {
-        Wallet wallet = walletRepository.findByUserId(userId)
-                .orElseThrow(() -> new RuntimeException("Wallet not found for user"));
+        try {
+            // Delegate the entire payment and subscription update process to the service.
+            Subscription updatedSubscription = walletService.payForSubscription(userId, subscriptionId, amount);
 
-        if (wallet.getBalance() .compareTo(amount)< 0) {
-            return ResponseEntity.badRequest().body("Insufficient wallet balance");
+            // Fetch final wallet balance after deduction
+            BigDecimal newBalance = walletService.getBalance(userId);
+
+            HashMap<String, Object> response = new HashMap<>();
+            response.put("message", "Payment successful & subscription updated");
+            response.put("walletBalance", newBalance);
+            response.put("subscriptionId", updatedSubscription.getId());
+            response.put("remainingMeals", updatedSubscription.getRemainingMeals());
+
+            return ResponseEntity.ok(response);
+            
+        } catch (IllegalStateException e) {
+            // Handle insufficient balance or other transactional errors
+            return ResponseEntity.badRequest().body(e.getMessage());
+        } catch (ResourceNotFoundException e) {
+            // Handle User/Subscription not found errors
+            return ResponseEntity.status(404).body(e.getMessage());
+        } catch (Exception e) {
+            // General server error
+            return ResponseEntity.internalServerError().body("An unexpected error occurred during payment.");
         }
-
-        Subscription subscription = subscriptionRepository.findById(subscriptionId)
-                .orElseThrow(() -> new RuntimeException("Subscription not found"));
-
-        // Deduct from wallet
-        wallet.setBalance(wallet.getBalance() .subtract(amount));
-        walletRepository.save(wallet);
-
-        // Record wallet transaction
-        WalletTransaction txn = new WalletTransaction();
-        txn.setWallet(wallet);
-        txn.setAmount(amount);
-        txn.setType(TransactionType.DEBIT);
-        txn.setDescription("Payment for subscription " + subscriptionId);
-        walletTransactionRepository.save(txn);
-
-        // Update subscription meals
-        subscription.setRemainingMeals(20); // Example: default 20 meals per subscription
-        subscription.setLastMealDate(LocalDate.now());
-        subscription.setMealsUsedToday(0);
-        subscriptionRepository.save(subscription);
-
-        HashMap<String, Object> response = new HashMap<>();
-        response.put("message", "Payment successful & subscription activated");
-        response.put("walletBalance", wallet.getBalance());
-        response.put("subscriptionId", subscription.getId());
-        response.put("remainingMeals", subscription.getRemainingMeals());
-
-        return ResponseEntity.ok(response);
     }
 }

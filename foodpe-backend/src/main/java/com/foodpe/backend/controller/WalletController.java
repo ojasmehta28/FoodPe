@@ -2,61 +2,57 @@ package com.foodpe.backend.controller;
 
 import com.foodpe.backend.dto.WalletRequestDTO;
 import com.foodpe.backend.dto.WalletResponseDTO;
-import com.foodpe.backend.model.User;
 import com.foodpe.backend.model.Wallet;
-import com.foodpe.backend.repository.UserRepository;
-import com.foodpe.backend.repository.WalletRepository;
+import com.foodpe.backend.service.WalletService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
-import java.math.BigDecimal;
-import java.time.LocalDateTime;
-
+/**
+ * Handles basic wallet operations: Get Balance and Top-up.
+ * All core logic is now delegated to the WalletService.
+ */
 @RestController
 @RequestMapping("/api/wallet")
 public class WalletController {
 
-    private final WalletRepository walletRepository;
-    private final UserRepository userRepository;
+    private final WalletService walletService;
 
-    public WalletController(WalletRepository walletRepository, UserRepository userRepository) {
-        this.walletRepository = walletRepository;
-        this.userRepository = userRepository;
+    @Autowired
+    public WalletController(WalletService walletService) {
+        this.walletService = walletService;
     }
 
-    // ✅ Create wallet for user (first-time)
-    @PostMapping("/create/{userId}")
-    public WalletResponseDTO createWallet(@PathVariable Long userId) {
-        User user = userRepository.findById(userId).orElseThrow();
-
-        // check if already exists
-        Wallet wallet = walletRepository.findByUserId(userId)
-                .orElse(new Wallet(user, BigDecimal.ZERO));
-
-        wallet.setLastUpdated(LocalDateTime.now());
-        walletRepository.save(wallet);
-
-        return new WalletResponseDTO(wallet.getId(), userId, wallet.getBalance(), wallet.getLastUpdated());
-    }
-
-    // ✅ Add money
-    @PostMapping("/add")
-    public WalletResponseDTO addMoney(@RequestBody WalletRequestDTO request) {
-        Wallet wallet = walletRepository.findByUserId(request.getUserId())
-                .orElseThrow();
-
-        // use add() instead of +
-        wallet.setBalance(wallet.getBalance().add(request.getAmount()));
-        wallet.setLastUpdated(LocalDateTime.now());
-        walletRepository.save(wallet);
-
-        return new WalletResponseDTO(wallet.getId(), request.getUserId(), wallet.getBalance(), wallet.getLastUpdated());
-    }
-
-    // ✅ Get wallet balance
+    /**
+     * Fetches current wallet balance and details. Creates wallet if missing.
+     * GET /api/wallet/{userId}
+     */
     @GetMapping("/{userId}")
     public WalletResponseDTO getWallet(@PathVariable Long userId) {
-        Wallet wallet = walletRepository.findByUserId(userId).orElseThrow();
-
-        return new WalletResponseDTO(wallet.getId(), userId, wallet.getBalance(), wallet.getLastUpdated());
+        // Delegate all logic to the Service
+        Wallet wallet = walletService.getWalletEntity(userId);
+        return new WalletResponseDTO(wallet);
     }
+
+    /**
+     * Adds money to the wallet (Top-up).
+     * POST /api/wallet/add
+     */
+    @PostMapping("/add")
+    @ResponseStatus(HttpStatus.CREATED)
+    public WalletResponseDTO addMoney(@RequestBody WalletRequestDTO request) {
+        // Delegate all logic to the Service
+        walletService.addMoney(
+                request.getUserId(), 
+                request.getAmount(), 
+                "User initiated top-up"
+        );
+        
+        // Fetch and return the updated wallet state
+        Wallet wallet = walletService.getWalletEntity(request.getUserId());
+        return new WalletResponseDTO(wallet);
+    }
+    
+    // NOTE: The separate "create" endpoint is no longer strictly necessary 
+    // since the service layer handles creation implicitly during any operation.
 }
