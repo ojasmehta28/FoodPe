@@ -14,11 +14,16 @@ public class Restaurant {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @NotBlank
-    private String name;   // Restaurant name
+    // FIX: Added owner field to support verification logic
+    @ManyToOne
+    @JoinColumn(name = "owner_id", nullable = false)
+    private User owner;
 
     @NotBlank
-    private String type;   // "Veg" or "Veg/Non-Veg"
+    private String name;  // Restaurant name
+
+    @NotBlank
+    private String type;  // "Veg" or "Veg/Non-Veg"
 
     @NotBlank
     private String address;
@@ -47,6 +52,10 @@ public class Restaurant {
     // Getters & Setters
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
+
+    // FIX: Added getOwner() and setOwner()
+    public User getOwner() { return owner; }
+    public void setOwner(User owner) { this.owner = owner; }
 
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }

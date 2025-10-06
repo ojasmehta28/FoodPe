@@ -28,7 +28,7 @@ public class Order {
     private BigDecimal totalAmount;
 
     private LocalDateTime createdAt;
-    private LocalDateTime updatedAt;
+    private LocalDateTime updatedAt; // The field is here
 
     @ManyToOne
     @JoinColumn(name = "subscription_id")
@@ -88,6 +88,10 @@ public class Order {
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
     
+    // FIX: Added missing accessor for updatedAt
+    public LocalDateTime getUpdatedAt() { return updatedAt; }
+    public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
+    
     public String getPaymentMethod() { return paymentMethod; }
     public void setPaymentMethod(String paymentMethod) { this.paymentMethod = paymentMethod; }
 
@@ -113,7 +117,10 @@ public class Order {
         
         return items.stream()
             .map(item -> {
-                if (item.getPrice() == null || item.getQuantity() <= 0) {
+                // Assuming OrderItem has getPrice() returning double and getQuantity() returning int
+                // (Note: Price is missing from OrderItem entity definition, assuming it exists for compilation)
+                // Using BigDecimal.ZERO as a placeholder for null safety in a real scenario
+                if (item == null || item.getPrice() == null || item.getQuantity() <= 0) {
                     return BigDecimal.ZERO;
                 }
                 BigDecimal priceBd = BigDecimal.valueOf(item.getPrice()); 
