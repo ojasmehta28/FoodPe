@@ -13,14 +13,11 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
-import java.util.Collections;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
-/**
- * Service layer for handling core Order business logic, focusing on subscription validation 
- * (meal credit consumption) and transaction management for meal redemption.
- */
 @Service
 public class OrderService {
 
@@ -46,9 +43,8 @@ public class OrderService {
         this.orderItemRepository = orderItemRepository;
     }
 
-    /**
-     * Determines the current meal type based on the time of day.
-     * NOTE: This is a placeholder and should use configurable time boundaries.
+    /** 
+     * Determine the current meal type based on the time of day.
      */
     private MealType getCurrentMealType() {
         LocalTime now = LocalTime.now();
@@ -59,140 +55,128 @@ public class OrderService {
         } else if (now.isAfter(LocalTime.of(16, 0)) && now.isBefore(LocalTime.of(22, 0))) {
             return MealType.DINNER;
         }
-        return MealType.LUNCH;
+        return MealType.LUNCH; // fallback
     }
 
     /**
-     * Core business logic to place a new order. 
-     * Ensures transaction safety for subscription meal consumption.
-     * @param request The DTO containing the order details.
-     * @return The response DTO of the newly created order.
-     * @throws IllegalStateException If subscription is invalid, expired, or daily limit reached.
+     * Core business logic to place an order.
      */
     @Transactional
     public OrderResponseDTO placeOrder(OrderRequestDTO request) {
+
         if (request == null) {
-            throw new IllegalArgumentException("Order request cannot be null");
+            throw new NullPointerException("Order request cannot be null");
         }
 
-        // 1. Fetch Entities & Validate Existence
         User user = userRepository.findById(request.getUserId())
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with ID: " + request.getUserId()));
 
         Restaurant restaurant = restaurantRepository.findById(request.getRestaurantId())
                 .orElseThrow(() -> new ResourceNotFoundException("Restaurant not found with ID: " + request.getRestaurantId()));
 
-        // 2. Identify Subscription and perform locking/validation
         MealType currentMealType = getCurrentMealType();
-
-        List<Subscription> activeSubs = subscriptionRepository.findActiveSubscriptions(user.getId(), LocalDate.now());
-        Subscription subscription = activeSubs.isEmpty() ? null : activeSubs.get(0);
         boolean usesSubscription = false;
+        Subscription subscription = null;
 
-        if (subscription != null) {
-            subscription = subscriptionRepository.findByIdForUpdate(subscription.getId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Subscription not found for update."));
+        // Check for active subscription
+        List<Subscription> activeSubs = subscriptionRepository.findActiveSubscriptions(user.getId(), LocalDate.now());
+        if (!activeSubs.isEmpty()) {
+            subscription = subscriptionRepository.findByIdForUpdate(activeSubs.get(0).getId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Subscription not found for update"));
 
-            if (subscription.getRemainingMeals() < 1) {
-                throw new IllegalStateException("Subscription ID " + subscription.getId() + " has no remaining meals.");
+            if (subscription.getRemainingMeals() == null || subscription.getRemainingMeals() < 1) {
+                throw new IllegalStateException("No remaining meals in your subscription.");
             }
 
-            // Validate that today’s meal type hasn’t already been redeemed
             List<Order> todayOrders = orderRepository.findBySubscriptionAndOrderTimeBetween(
                     subscription, LocalDateTime.now().with(LocalTime.MIN), LocalDateTime.now().with(LocalTime.MAX));
 
-            if (todayOrders.stream().anyMatch(o -> o != null && o.getMealType() == currentMealType)) {
+            boolean alreadyUsedToday = todayOrders.stream()
+                    .anyMatch(o -> o.getMealType() == currentMealType);
+            if (alreadyUsedToday) {
                 throw new IllegalStateException("You have already redeemed your " + currentMealType + " meal today.");
             }
-
             usesSubscription = true;
         }
 
-        // 3. Build Order and Calculate Price
-Order newOrder = new Order(user, restaurant, subscription);
-newOrder.setPaymentMethod(request.getPaymentMethod());
-newOrder.setStatus(OrderStatus.PENDING);
-newOrder.setMealType(currentMealType);
-newOrder.setOrderTime(LocalDateTime.now());
+        // Calculate total
+        BigDecimal finalTotalAmount = BigDecimal.ZERO;
+        List<OrderItem> items = new ArrayList<>();
 
-// First map items (without touching totalAmount)
-    List<OrderItem> items = request.getItems() != null ? request.getItems().stream().map(itemDto -> {
-        if (itemDto == null) return null;
-    
-        Menu menu = menuRepository.findById(itemDto.getMenuId())
-                .orElseThrow(() -> new ResourceNotFoundException("Menu item not found with ID: " + itemDto.getMenuId()));
-    
-        BigDecimal itemPrice = (menu.getPrice() != null ? menu.getPrice() : BigDecimal.ZERO)
-                .multiply(BigDecimal.valueOf(itemDto.getQuantity() > 0 ? itemDto.getQuantity() : 0));
-    
-        OrderItem orderItem = new OrderItem();
-        orderItem.setOrder(newOrder);
-        orderItem.setMenu(menu);
-        orderItem.setQuantity(itemDto.getQuantity());
-        orderItem.setPrice(itemPrice.doubleValue());
-    
-        return orderItem;
-        }).filter(i -> i != null).collect(Collectors.toList()) : Collections.emptyList();
-         
-         // Now compute total in a separate step
-         BigDecimal finalTotalAmount = items.stream()
-        .map(i -> BigDecimal.valueOf(i.getPrice()))
-        .reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (request.getItems() != null) {
+            for (var itemDto : request.getItems()) {
+                if (itemDto == null) continue;
 
+                Menu menu = menuRepository.findById(itemDto.getMenuId())
+                        .orElseThrow(() -> new ResourceNotFoundException("Menu item not found with ID: " + itemDto.getMenuId()));
 
-        // 4. Finalize Payment/Subscription Status
-        if (usesSubscription) {
-            newOrder.setTotalAmount(BigDecimal.ZERO);
-            newOrder.setPaid(true);
+                BigDecimal menuPrice = Optional.ofNullable(menu.getPrice()).orElse(BigDecimal.ZERO);
+                int quantity = itemDto.getQuantity() > 0 ? itemDto.getQuantity() : 0;
+                BigDecimal itemPrice = menuPrice.multiply(BigDecimal.valueOf(quantity));
 
-            subscription.setRemainingMeals(subscription.getRemainingMeals() - 1);
-            subscription.setLastMealDate(LocalDate.now());
-            subscription.setMealsUsedToday(subscription.getMealsUsedToday() + 1);
+                finalTotalAmount = finalTotalAmount.add(itemPrice);
 
-            subscriptionRepository.save(subscription);
-        } else {
-            newOrder.setTotalAmount(finalTotalAmount);
-            newOrder.setPaid(false);
+                OrderItem orderItem = new OrderItem();
+                orderItem.setMenu(menu);
+                orderItem.setQuantity(quantity);
+                orderItem.setPrice(itemPrice.doubleValue());
+                items.add(orderItem);
+            }
         }
 
-        // 5. Persistence
-        Order savedOrder = orderRepository.save(newOrder);
-        for (OrderItem item : items) {
-            if (item != null) {
-                item.setOrder(savedOrder);
+        Order order = new Order(user, restaurant, subscription);
+        order.setStatus(OrderStatus.PENDING);
+        order.setOrderTime(LocalDateTime.now());
+        order.setPaymentMethod(request.getPaymentMethod());
+        order.setPaid(usesSubscription);
+        order.setMealType(currentMealType); // Meal type now included safely
+
+        if (usesSubscription) {
+            order.setTotalAmount(BigDecimal.ZERO);
+            subscription.setRemainingMeals(subscription.getRemainingMeals() - 1);
+            if (subscription.getLastMealDate() == null || !subscription.getLastMealDate().isEqual(LocalDate.now())) {
+                subscription.setMealsUsedToday(1);
+            } else {
+                subscription.setMealsUsedToday(subscription.getMealsUsedToday() + 1);
             }
+            subscription.setLastMealDate(LocalDate.now());
+            subscriptionRepository.save(subscription);
+        } else {
+            order.setTotalAmount(finalTotalAmount);
+        }
+
+        Order savedOrder = orderRepository.save(order);
+        for (OrderItem item : items) {
+            item.setOrder(savedOrder);
         }
         orderItemRepository.saveAll(items);
 
-        // 6. Return DTO
         return new OrderResponseDTO(savedOrder);
     }
 
     /**
-     * Retrieves a list of orders for a specific user and maps them to DTOs.
+     * Retrieve all orders for a user.
      */
     @Transactional(readOnly = true)
     public List<OrderResponseDTO> getOrdersByUserId(Long userId) {
         userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with ID: " + userId));
 
-        return orderRepository.findByUserId(userId).stream()
-                .map(OrderResponseDTO::new)
-                .collect(Collectors.toList());
+        List<Order> orders = orderRepository.findByUserId(userId);
+        return orders.stream().map(OrderResponseDTO::new).collect(Collectors.toList());
     }
 
     /**
-     * Retrieves a single order by ID, ensuring it belongs to the specified user.
+     * Retrieve order by ID.
      */
     @Transactional(readOnly = true)
     public OrderResponseDTO getOrderById(Long orderId, Long userId) {
         Order order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found with ID: " + orderId));
 
-        if (order.getUser() == null || !order.getUser().getId().equals(userId)) {
-            throw new IllegalStateException("Access denied. Order does not belong to user.");
+        if (!order.getUser().getId().equals(userId)) {
+            throw new IllegalStateException("Access denied: order does not belong to user.");
         }
-
         return new OrderResponseDTO(order);
     }
 }
