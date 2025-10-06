@@ -1,25 +1,28 @@
 package com.foodpe.backend.controller;
 
-import com.foodpe.backend.model.Order;
 import com.foodpe.backend.model.Restaurant;
-import com.foodpe.backend.repository.OrderRepository;
-import com.foodpe.backend.repository.RestaurantRepository;
+import com.foodpe.backend.dto.RestaurantOrderDTO; // Import the DTO used by the service
+import com.foodpe.backend.service.RestaurantService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
+/**
+ * Handles all REST API requests for Restaurant management and discovery.
+ * All business logic is delegated to the RestaurantService.
+ */
 @RestController
 @RequestMapping("/api/restaurants")
 public class RestaurantController {
 
-    private final RestaurantRepository restaurantRepository;
-    private final OrderRepository orderRepository;
+    private final RestaurantService restaurantService;
 
-    public RestaurantController(RestaurantRepository restaurantRepository,
-                                OrderRepository orderRepository) {
-        this.restaurantRepository = restaurantRepository;
-        this.orderRepository = orderRepository;
+    @Autowired
+    public RestaurantController(RestaurantService restaurantService) {
+        this.restaurantService = restaurantService;
     }
 
     // DTO for create: client cannot send id
@@ -29,75 +32,85 @@ public class RestaurantController {
         public String address;
         public String city;
         public Double rating;
+        public Long ownerId; // Owner is required for the service layer
+        public Double latitude; // New field
+        public Double longitude; // New field
     }
 
-    // -------------------------
-    // Create new restaurant
-    // -------------------------
+    // --- Endpoints delegated to Service ---
+
+    // ✅ Create new restaurant
     @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
     public ResponseEntity<Restaurant> addRestaurant(@RequestBody CreateRestaurantRequest req) {
-        Restaurant r = new Restaurant();
-        r.setName(req.name);
-        r.setType(req.type);
-        r.setAddress(req.address);
-        r.setCity(req.city);
-        r.setRating(req.rating == null ? 0.0 : req.rating);
-        r.setVerified(false); // new restaurants start unverified
-        Restaurant saved = restaurantRepository.save(r);
+        Restaurant saved = restaurantService.createRestaurant(req, req.ownerId);
         return ResponseEntity.ok(saved);
     }
-
-    // -------------------------
-    // Get all restaurants
-    // -------------------------
+    
+    // ✅ Get all restaurants
     @GetMapping("/all")
     public List<Restaurant> getAllRestaurants() {
-        return restaurantRepository.findAll();
+        return restaurantService.getAllRestaurants();
     }
 
-    // -------------------------
-    // Get restaurants by city
-    // -------------------------
+    // ✅ Get restaurants by city
     @GetMapping("/city/{city}")
     public List<Restaurant> getByCity(@PathVariable String city) {
-        return restaurantRepository.findByCityIgnoreCase(city);
+        return restaurantService.getRestaurantsByCity(city);
     }
 
-    // -------------------------
-    // Get only verified restaurants
-    // -------------------------
+    // ✅ Get only verified restaurants
     @GetMapping("/verified")
     public List<Restaurant> getVerifiedRestaurants() {
-        return restaurantRepository.findAll()
-                .stream()
-                .filter(Restaurant::isVerified)
-                .toList();
+        return restaurantService.getVerifiedRestaurants();
     }
 
-    // -------------------------
-    // Verify/unverify restaurant (admin action)
-    // -------------------------
+    // ✅ Verify/unverify restaurant (admin action)
     @PutMapping("/{id}/verify")
-    public ResponseEntity<?> verifyRestaurant(@PathVariable Long id, @RequestParam boolean verified) {
-        Restaurant r = restaurantRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Restaurant not found"));
-        r.setVerified(verified);
-        restaurantRepository.save(r);
-        return ResponseEntity.ok(
-                String.format("Restaurant %s has been %s", r.getName(), verified ? "verified" : "unverified")
-        );
+    public ResponseEntity<Restaurant> verifyRestaurant(@PathVariable Long id, @RequestParam boolean verified) {
+        Restaurant updated = restaurantService.verifyRestaurant(id, verified);
+        return ResponseEntity.ok(updated);
     }
 
-    // -------------------------
-    // Get orders served at this restaurant (for owner dashboard/reporting)
-    // -------------------------
+    /**
+     * FIX: Changed return type to List<RestaurantOrderDTO> to resolve the type mismatch.
+     * The service returns the DTO, so the controller must match it.
+     */
     @GetMapping("/{id}/orders")
-    public List<Order> getRestaurantOrders(@PathVariable Long id) {
-        Restaurant r = restaurantRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Restaurant not found"));
-        return orderRepository.findAll()
-                .stream()
-                .filter(o -> o.getRestaurant() != null && o.getRestaurant().getId().equals(id))
-                .toList();
+    public List<RestaurantOrderDTO> getRestaurantOrders(@PathVariable Long id) {
+        return restaurantService.getRestaurantOrders(id);
+    }
+    
+    // --- NEW Vacancy and Location Endpoints ---
+    
+    // ✅ Check current vacancy status
+    @GetMapping("/{id}/is-vacant")
+    public boolean isVacant(@PathVariable Long id) {
+        return restaurantService.isVacant(id);
+    }
+
+    // ✅ Update occupancy (e.g., +1 when customer enters, -1 when leaves)
+    @PutMapping("/{id}/occupancy")
+    public ResponseEntity<Restaurant> updateOccupancy(@PathVariable Long id, @RequestParam int delta) {
+        try {
+            Restaurant updated = restaurantService.updateOccupancy(id, delta);
+            return ResponseEntity.ok(updated);
+        } catch (IllegalStateException e) {
+            // Return 400 Bad Request if occupancy update fails (e.g., over capacity)
+            return ResponseEntity.badRequest().body(null);
+        }
+    }
+    
+    /**
+     * NEW: Find nearby verified restaurants based on user's current location.
+     * GET /api/restaurants/nearby?lat=18.5204&lon=73.8567&radiusKm=5
+     */
+    @GetMapping("/nearby")
+    public List<Restaurant> findNearby(
+            @RequestParam Double lat,
+            @RequestParam Double lon,
+            @RequestParam(defaultValue = "5") double radiusKm) {
+        
+        return restaurantService.findNearbyRestaurants(lat, lon, radiusKm);
     }
 }

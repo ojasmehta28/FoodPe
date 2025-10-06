@@ -14,7 +14,6 @@ public class Restaurant {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    // FIX: Added owner field to support verification logic
     @ManyToOne
     @JoinColumn(name = "owner_id", nullable = false)
     private User owner;
@@ -33,8 +32,15 @@ public class Restaurant {
 
     private double rating = 0.0; // Default rating 0
 
-    // ✅ New field - only verified restaurants can accept scans
     private boolean verified = false;
+
+    // --- NEW LOCATION FIELDS ---
+    private Double latitude;
+    private Double longitude;
+    
+    // --- NEW CAPACITY FIELDS ---
+    private Integer maxCapacity = 50; // Default capacity
+    private Integer currentOccupancy = 0; // Current number of customers
 
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
@@ -53,7 +59,6 @@ public class Restaurant {
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
 
-    // FIX: Added getOwner() and setOwner()
     public User getOwner() { return owner; }
     public void setOwner(User owner) { this.owner = owner; }
 
@@ -74,7 +79,20 @@ public class Restaurant {
 
     public boolean isVerified() { return verified; }
     public void setVerified(boolean verified) { this.verified = verified; }
+    
+    // --- NEW GETTERS/SETTERS ---
+    public Double getLatitude() { return latitude; }
+    public void setLatitude(Double latitude) { this.latitude = latitude; }
 
+    public Double getLongitude() { return longitude; }
+    public void setLongitude(Double longitude) { this.longitude = longitude; }
+
+    public Integer getMaxCapacity() { return maxCapacity; }
+    public void setMaxCapacity(Integer maxCapacity) { this.maxCapacity = maxCapacity; }
+
+    public Integer getCurrentOccupancy() { return currentOccupancy; }
+    public void setCurrentOccupancy(Integer currentOccupancy) { this.currentOccupancy = currentOccupancy; }
+    
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
 }
