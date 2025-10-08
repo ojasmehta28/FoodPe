@@ -2,6 +2,7 @@ package com.foodpe.backend.service;
 
 import com.foodpe.backend.controller.RestaurantController.CreateRestaurantRequest;
 import com.foodpe.backend.dto.RestaurantOrderDTO;
+import com.foodpe.backend.dto.RestaurantResponseDTO;
 import com.foodpe.backend.exception.ResourceNotFoundException;
 import com.foodpe.backend.model.Restaurant;
 import com.foodpe.backend.model.User;
@@ -35,10 +36,30 @@ public class RestaurantService {
         this.userRepository = userRepository;
     }
 
+    /**
+     * Utility method to map a JPA Restaurant entity to a client-facing DTO.
+     * This is crucial to prevent Hibernate lazy-loading/proxy serialization errors
+     * and ensures we only send necessary data to the client.
+     */
+    private RestaurantResponseDTO mapToDTO(Restaurant r) {
+        return new RestaurantResponseDTO(
+            r.getId(),
+            r.getName(),
+            r.getType(),
+            r.getAddress(),
+            r.getCity(),
+            r.getRating(),
+            r.isVerified(),
+            r.getLatitude(),
+            r.getLongitude(),
+            r.getCurrentOccupancy()
+        );
+    }
+
     // --- Core CRUD Operations ---
 
-    public Restaurant createRestaurant(CreateRestaurantRequest req, Long ownerId) {
-        // Assuming we have a ResourceNotFoundException class for clean error handling
+    // 🎯 FIX: Changed return type to DTO
+    public RestaurantResponseDTO createRestaurant(CreateRestaurantRequest req, Long ownerId) {
         User owner = userRepository.findById(ownerId)
                 .orElseThrow(() -> new ResourceNotFoundException("Owner not found with ID: " + ownerId));
 
@@ -52,7 +73,8 @@ public class RestaurantService {
         r.setLongitude(req.longitude);
         r.setRating(req.rating != null ? req.rating : 0.0);
         r.setVerified(false);
-        return restaurantRepository.save(r);
+        Restaurant saved = restaurantRepository.save(r);
+        return mapToDTO(saved); // Convert to DTO before returning
     }
     
     public Restaurant getRestaurantById(Long id) {
@@ -60,33 +82,45 @@ public class RestaurantService {
                 .orElseThrow(() -> new ResourceNotFoundException("Restaurant not found with ID: " + id));
     }
 
-    public List<Restaurant> getAllRestaurants() {
-        return restaurantRepository.findAll();
+    public List<RestaurantResponseDTO> getAllRestaurants() {
+        return restaurantRepository.findAll().stream()
+                .map(this::mapToDTO)
+                .collect(Collectors.toList());
     }
     
-    public List<Restaurant> getVerifiedRestaurants() {
+    public List<RestaurantResponseDTO> getVerifiedRestaurants() {
         return restaurantRepository.findAll().stream()
                 .filter(Restaurant::isVerified)
+                .map(this::mapToDTO)
                 .collect(Collectors.toList());
     }
 
-    public List<Restaurant> getRestaurantsByCity(String city) {
-        return restaurantRepository.findByCityIgnoreCase(city);
+    public List<RestaurantResponseDTO> getRestaurantsByCity(String city) {
+        return restaurantRepository.findByCityIgnoreCase(city).stream()
+                .map(this::mapToDTO)
+                .collect(Collectors.toList());
     }
     
+    public List<RestaurantResponseDTO> searchRestaurants(String query) {
+        if (query == null || query.trim().isEmpty()) {
+             return getAllRestaurants();
+        }
+        
+        return restaurantRepository.findByCityIgnoreCase(query).stream()
+                .map(this::mapToDTO)
+                .collect(Collectors.toList());
+    }
+    
+    // 🎯 FIX: Changed return type to DTO
     @Transactional
-    public Restaurant verifyRestaurant(Long id, boolean verified) {
+    public RestaurantResponseDTO verifyRestaurant(Long id, boolean verified) {
         Restaurant r = getRestaurantById(id);
         r.setVerified(verified);
-        return restaurantRepository.save(r);
+        Restaurant updated = restaurantRepository.save(r);
+        return mapToDTO(updated); // Convert to DTO before returning
     }
     
-    /**
-     * Retrieves a list of orders for a restaurant, mapped to the RestaurantOrderDTO.
-     * This is the correct method that returns List<RestaurantOrderDTO>.
-     */
     public List<RestaurantOrderDTO> getRestaurantOrders(Long id) {
-        // Fetch orders for this restaurant
         return orderRepository.findAll().stream()
                 .filter(o -> o.getRestaurant() != null && o.getRestaurant().getId().equals(id))
                 .map(o -> new RestaurantOrderDTO(
@@ -101,35 +135,39 @@ public class RestaurantService {
     
     // --- Vacancy Management ---
     
+    // 🎯 FIX: Changed return type to DTO
     @Transactional
-    public Restaurant updateOccupancy(Long restaurantId, int delta) {
+    public RestaurantResponseDTO updateOccupancy(Long restaurantId, int delta) {
         Restaurant r = getRestaurantById(restaurantId);
-        int newOccupancy = r.getCurrentOccupancy() + delta;
+        
+        Integer maxCapacity = r.getMaxCapacity() != null ? r.getMaxCapacity() : Integer.MAX_VALUE; 
+
+        int newOccupancy = (r.getCurrentOccupancy() != null ? r.getCurrentOccupancy() : 0) + delta;
 
         if (newOccupancy < 0) {
             throw new IllegalStateException("Occupancy cannot be negative.");
         }
-        if (newOccupancy > r.getMaxCapacity()) {
-            throw new IllegalStateException("Restaurant is at maximum capacity of " + r.getMaxCapacity());
+        if (newOccupancy > maxCapacity) {
+            throw new IllegalStateException("Restaurant is at maximum capacity of " + maxCapacity);
         }
 
         r.setCurrentOccupancy(newOccupancy);
-        return restaurantRepository.save(r);
+        Restaurant updated = restaurantRepository.save(r);
+        return mapToDTO(updated); // Convert to DTO before returning
     }
 
     public boolean isVacant(Long restaurantId) {
         Restaurant r = getRestaurantById(restaurantId);
-        return r.getCurrentOccupancy() < r.getMaxCapacity();
+        int current = r.getCurrentOccupancy() != null ? r.getCurrentOccupancy() : 0;
+        int max = r.getMaxCapacity() != null ? r.getMaxCapacity() : Integer.MAX_VALUE;
+
+        return current < max;
     }
     
     // --- Location Discovery ---
     
-    /**
-     * Finds verified restaurants within a given radius (in kilometers) of the user's location.
-     */
-    public List<Restaurant> findNearbyRestaurants(Double userLat, Double userLon, double radiusKm) {
+    public List<RestaurantResponseDTO> findNearbyRestaurants(Double userLat, Double userLon, double radiusKm) {
         if (userLat == null || userLon == null) {
-            // We assume the caller (Controller) should handle missing input, but this check is good.
             throw new IllegalArgumentException("User location (latitude and longitude) is required for proximity search.");
         }
 
@@ -137,6 +175,7 @@ public class RestaurantService {
                 .filter(Restaurant::isVerified)
                 .filter(r -> r.getLatitude() != null && r.getLongitude() != null)
                 .filter(r -> calculateDistance(userLat, userLon, r.getLatitude(), r.getLongitude()) <= radiusKm)
+                .map(this::mapToDTO)
                 .collect(Collectors.toList());
     }
     

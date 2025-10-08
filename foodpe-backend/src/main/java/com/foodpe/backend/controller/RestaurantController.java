@@ -1,7 +1,8 @@
 package com.foodpe.backend.controller;
 
 import com.foodpe.backend.model.Restaurant;
-import com.foodpe.backend.dto.RestaurantOrderDTO; // Import the DTO used by the service
+import com.foodpe.backend.dto.RestaurantOrderDTO;
+import com.foodpe.backend.dto.RestaurantResponseDTO;
 import com.foodpe.backend.service.RestaurantService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -39,42 +40,47 @@ public class RestaurantController {
 
     // --- Endpoints delegated to Service ---
 
-    // ✅ Create new restaurant
+    // 🎯 FIX: Changed return type to RestaurantResponseDTO
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public ResponseEntity<Restaurant> addRestaurant(@RequestBody CreateRestaurantRequest req) {
-        Restaurant saved = restaurantService.createRestaurant(req, req.ownerId);
+    public ResponseEntity<RestaurantResponseDTO> addRestaurant(@RequestBody CreateRestaurantRequest req) {
+        RestaurantResponseDTO saved = restaurantService.createRestaurant(req, req.ownerId);
         return ResponseEntity.ok(saved);
     }
     
-    // ✅ Get all restaurants
+    // Returns List<RestaurantResponseDTO> (already fixed)
     @GetMapping("/all")
-    public List<Restaurant> getAllRestaurants() {
+    public List<RestaurantResponseDTO> getAllRestaurants() {
         return restaurantService.getAllRestaurants();
     }
 
-    // ✅ Get restaurants by city
+    // Returns List<RestaurantResponseDTO> (already fixed)
     @GetMapping("/city/{city}")
-    public List<Restaurant> getByCity(@PathVariable String city) {
+    public List<RestaurantResponseDTO> getByCity(@PathVariable String city) {
         return restaurantService.getRestaurantsByCity(city);
     }
 
-    // ✅ Get only verified restaurants
+    // Returns List<RestaurantResponseDTO> (already fixed)
     @GetMapping("/verified")
-    public List<Restaurant> getVerifiedRestaurants() {
+    public List<RestaurantResponseDTO> getVerifiedRestaurants() {
         return restaurantService.getVerifiedRestaurants();
     }
+    
+    @GetMapping("/search")
+    public List<RestaurantResponseDTO> searchRestaurants(@RequestParam(required = false) String query) {
+        return restaurantService.searchRestaurants(query);
+    }
 
-    // ✅ Verify/unverify restaurant (admin action)
+
+    // 🎯 FIX: Changed return type to RestaurantResponseDTO
     @PutMapping("/{id}/verify")
-    public ResponseEntity<Restaurant> verifyRestaurant(@PathVariable Long id, @RequestParam boolean verified) {
-        Restaurant updated = restaurantService.verifyRestaurant(id, verified);
+    public ResponseEntity<RestaurantResponseDTO> verifyRestaurant(@PathVariable Long id, @RequestParam boolean verified) {
+        RestaurantResponseDTO updated = restaurantService.verifyRestaurant(id, verified);
         return ResponseEntity.ok(updated);
     }
 
     /**
-     * FIX: Changed return type to List<RestaurantOrderDTO> to resolve the type mismatch.
-     * The service returns the DTO, so the controller must match it.
+     * Correct return type for OrderDTOs.
      */
     @GetMapping("/{id}/orders")
     public List<RestaurantOrderDTO> getRestaurantOrders(@PathVariable Long id) {
@@ -89,24 +95,22 @@ public class RestaurantController {
         return restaurantService.isVacant(id);
     }
 
-    // ✅ Update occupancy (e.g., +1 when customer enters, -1 when leaves)
+    // 🎯 FIX: Changed return type to RestaurantResponseDTO
     @PutMapping("/{id}/occupancy")
-    public ResponseEntity<Restaurant> updateOccupancy(@PathVariable Long id, @RequestParam int delta) {
+    public ResponseEntity<RestaurantResponseDTO> updateOccupancy(@PathVariable Long id, @RequestParam int delta) {
         try {
-            Restaurant updated = restaurantService.updateOccupancy(id, delta);
+            RestaurantResponseDTO updated = restaurantService.updateOccupancy(id, delta);
             return ResponseEntity.ok(updated);
         } catch (IllegalStateException e) {
             // Return 400 Bad Request if occupancy update fails (e.g., over capacity)
+            // You might want to return the error message in the response body here
             return ResponseEntity.badRequest().body(null);
         }
     }
     
-    /**
-     * NEW: Find nearby verified restaurants based on user's current location.
-     * GET /api/restaurants/nearby?lat=18.5204&lon=73.8567&radiusKm=5
-     */
+    // Returns List<RestaurantResponseDTO> (already fixed)
     @GetMapping("/nearby")
-    public List<Restaurant> findNearby(
+    public List<RestaurantResponseDTO> findNearby(
             @RequestParam Double lat,
             @RequestParam Double lon,
             @RequestParam(defaultValue = "5") double radiusKm) {
