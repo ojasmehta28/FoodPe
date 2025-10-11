@@ -1,20 +1,18 @@
 package com.foodpe.backend.controller;
 
 import com.foodpe.backend.dto.UpdateLocationRequest;
+import com.foodpe.backend.dto.PhoneRequest; // NEW DTO import
 import com.foodpe.backend.model.User;
-import com.foodpe.backend.service.UserService; // Import the new service
+import com.foodpe.backend.service.UserService; 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.Authentication;
-import org.springframework.web.bind.annotation.*;
-import com.foodpe.backend.exception.ResourceNotFoundException;
+import org.springframework.web.bind.annotation.*; 
+import org.springframework.security.core.Authentication; // Keep import for clarity, but it's unused in /me logic
 
 import java.util.List;
-import java.util.Optional;
 
 // NOTE: Added dummy ResourceNotFoundException import for compilation, 
 // assuming it exists in the codebase for the UserService to use.
-// In a real project, this would be a custom exception class.
 import com.foodpe.backend.exception.ResourceNotFoundException; 
 
 
@@ -22,7 +20,6 @@ import com.foodpe.backend.exception.ResourceNotFoundException;
 @RequestMapping("/api/users")
 public class UserController {
 
-    // Removed direct UserRepository injection
     private final UserService userService;
 
     // Inject UserService via constructor
@@ -33,38 +30,41 @@ public class UserController {
 
     @PostMapping("/register")
     public String register(@RequestBody User user) {
-        // Delegate logic to the service
         return userService.registerUser(user);
     }
 
     @PostMapping("/login")
     public String login(@RequestBody User loginRequest) {
-        // Delegate login logic to the service
         return userService.loginUser(loginRequest);
     }
 
     // ✅ fetch all users
     @GetMapping
     public List<User> getAllUsers() {
-        // Delegate logic to the service
         return userService.getAllUsers();
     }
 
-    // ✅ fetch current logged-in user
-    @GetMapping("/me")
-    public User getMyProfile(Authentication authentication) {
-        String phone = authentication.getName(); // comes from JWT
+    /**
+     * Retrieves the profile of a user by phone number passed in the request body.
+     * WARNING: This bypasses authentication and is highly insecure for production.
+     */
+    @PostMapping("/me") // Changed to POST to accept PhoneRequest in the body
+    public User getMyProfile(@RequestBody PhoneRequest request) {
+        String phone = request.getPhone(); 
         // Delegate logic to the service
         return userService.getMyProfile(phone);
     }
     
-    // ✅ Update current user's location
-    @PutMapping("/me/location")
-    public ResponseEntity<User> updateUserLocation(
-            Authentication authentication, 
+    /**
+     * Updates a user's location using the phone number from the path variable.
+     * WARNING: This bypasses authentication and is highly insecure for production.
+     * Replaces the old /me/location endpoint.
+     */
+    @PutMapping("/{phone}/location") // New path with phone in URL
+    public ResponseEntity<User> updateUserLocationByPhone(
+            @PathVariable String phone, 
             @RequestBody UpdateLocationRequest locationRequest) {
         
-        String phone = authentication.getName();
         // Delegate logic to the service
         User updatedUser = userService.updateUserLocation(phone, locationRequest);
         
@@ -74,7 +74,8 @@ public class UserController {
     // ✅ User can see their own profile
     @GetMapping("/{id}")
     public User getUserById(@PathVariable Long id) {
-        // Delegate logic to the service
         return userService.getUserById(id);
     }
+    
+    // Removed the old getMyProfile and updateUserLocation methods that accepted 'Authentication'
 }
