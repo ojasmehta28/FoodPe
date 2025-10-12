@@ -7,6 +7,6 @@ public enum SubscriptionStatus {
     ACTIVE,
     PAUSED,
     EXPIRED,
-    CANCELED,
+    CANCELLED,
     PENDING_PAYMENT
 }

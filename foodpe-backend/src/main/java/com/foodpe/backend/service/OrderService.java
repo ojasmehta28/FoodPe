@@ -43,8 +43,9 @@ public class OrderService {
         this.orderItemRepository = orderItemRepository;
     }
 
-    /** 
+    /**
      * Determine the current meal type based on the time of day.
+     * @return The determined MealType (BREAKFAST, LUNCH, or DINNER).
      */
     private MealType getCurrentMealType() {
         LocalTime now = LocalTime.now();
@@ -60,6 +61,8 @@ public class OrderService {
 
     /**
      * Core business logic to place an order.
+     * @param request The DTO containing the order details.
+     * @return OrderResponseDTO representing the newly placed order.
      */
     @Transactional
     public OrderResponseDTO placeOrder(OrderRequestDTO request) {
@@ -125,11 +128,12 @@ public class OrderService {
         }
 
         Order order = new Order(user, restaurant, subscription);
+        // Set the initial status for a new order
         order.setStatus(OrderStatus.PENDING);
         order.setOrderTime(LocalDateTime.now());
         order.setPaymentMethod(request.getPaymentMethod());
         order.setPaid(usesSubscription);
-        order.setMealType(currentMealType); // Meal type now included safely
+        order.setMealType(currentMealType);
 
         if (usesSubscription) {
             order.setTotalAmount(BigDecimal.ZERO);
@@ -156,6 +160,9 @@ public class OrderService {
 
     /**
      * Retrieve all orders for a user.
+     * @param userId The ID of the user whose orders are to be fetched.
+     * @return A list of OrderResponseDTOs.
+     * @throws ResourceNotFoundException if the user is not found.
      */
     @Transactional(readOnly = true)
     public List<OrderResponseDTO> getOrdersByUserId(Long userId) {
@@ -163,11 +170,18 @@ public class OrderService {
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with ID: " + userId));
 
         List<Order> orders = orderRepository.findByUserId(userId);
-        return orders.stream().map(OrderResponseDTO::new).collect(Collectors.toList());
+        return orders.stream()
+                     .map(OrderResponseDTO::new)
+                     .collect(Collectors.toList());
     }
 
     /**
-     * Retrieve order by ID.
+     * Retrieve order by ID and ensure it belongs to the authenticated user.
+     * @param orderId The ID of the order to retrieve.
+     * @param userId The ID of the user requesting the order.
+     * @return OrderResponseDTO for the requested order.
+     * @throws ResourceNotFoundException if the order is not found.
+     * @throws IllegalStateException if the order does not belong to the user.
      */
     @Transactional(readOnly = true)
     public OrderResponseDTO getOrderById(Long orderId, Long userId) {

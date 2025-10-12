@@ -116,7 +116,7 @@ public class SubscriptionService {
         Subscription subscription = subscriptionRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Subscription not found with id: " + id));
         
-        subscription.setStatus(SubscriptionStatus.CANCELED);
+        subscription.setStatus(SubscriptionStatus.CANCELLED);
 
         if (subscription.getPrice() == null || subscription.getPrice().compareTo(BigDecimal.ZERO) <= 0) {
             // Cannot refund if price is invalid, just cancel the subscription status
