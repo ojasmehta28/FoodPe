@@ -4,6 +4,7 @@ import com.foodpe.backend.dto.QRCodeRequestDTO;
 import com.foodpe.backend.dto.QRCodeResponseDTO;
 import com.foodpe.backend.dto.QRVerificationRequestDTO;
 import com.foodpe.backend.dto.QRVerificationResponseDTO;
+import com.foodpe.backend.dto.StaticQRCodeResponseDTO; 
 import com.foodpe.backend.exception.ResourceNotFoundException;
 import com.foodpe.backend.model.*;
 import com.foodpe.backend.repository.*;
@@ -14,7 +15,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
-import java.util.Optional;
 import java.util.Random;
 
 @Service
@@ -49,7 +49,26 @@ public class QRCodeService {
     }
 
     /**
-     * Generates QR code data for customer to show at restaurant.
+     * NEW: Generates the content string for the restaurant's static QR code.
+     * This content is scanned by the customer to start the transaction.
+     * This is a read-only transaction as it only fetches restaurant data.
+     */
+    @Transactional(readOnly = true)
+    public StaticQRCodeResponseDTO getStaticRestaurantQRCodeData(Long restaurantId) {
+        // 1. Ensure the restaurant exists
+        Restaurant restaurant = restaurantRepository.findById(restaurantId)
+                .orElseThrow(() -> new ResourceNotFoundException("Restaurant not found with ID: " + restaurantId));
+
+        // 2. Define the unique content for the QR code. 
+        // We use a prefix for easy identification and validation on the client/app side.
+        String qrContent = "FOODPE_R_" + restaurantId;
+
+        return new StaticQRCodeResponseDTO(restaurant.getId(), qrContent);
+    }
+
+    /**
+     * Generates a PENDING order after customer scans the static QR code.
+     * The response contains the Order ID and Verification Code for staff confirmation.
      */
     @Transactional
     public QRCodeResponseDTO generateQRCode(QRCodeRequestDTO request) {
@@ -61,7 +80,7 @@ public class QRCodeService {
             throw new IllegalStateException("Subscription does not belong to this user.");
         }
 
-        // 2. Validate Restaurant 
+        // 2. Validate Restaurant (The ID scanned by the customer)
         Restaurant restaurant = restaurantRepository.findById(request.getRestaurantId())
                 .orElseThrow(() -> new ResourceNotFoundException("Restaurant not found with ID: " + request.getRestaurantId()));
 
@@ -82,7 +101,7 @@ public class QRCodeService {
         
         // We look for a completed order for this meal type today
         boolean alreadyRedeemed = orderRepository.findBySubscriptionAndOrderTimeBetween(
-                subscription, startOfDay, endOfDay)
+                                 subscription, startOfDay, endOfDay)
                 .stream()
                 .anyMatch(o -> o.getMealType() == mealType && o.getStatus() == OrderStatus.COMPLETED);
 
@@ -102,11 +121,13 @@ public class QRCodeService {
         order.setPaid(true);
         order.setPaymentMethod("SUBSCRIPTION");
         
+        // Generate and store a short, staff-verifiable code on the order
+        String verificationCode = generateVerificationCode(); 
+        order.setVerificationCode(verificationCode); 
+        
         Order savedOrder = orderRepository.save(order);
 
-        // 7. Generate QR code data
-        String qrData = generateQRData(savedOrder);
-        String verificationCode = generateVerificationCode(savedOrder.getId());
+        // We return the necessary information to show on the customer's phone for the staff.
         LocalDateTime expirationTime = LocalDateTime.now().plusMinutes(15);
 
         return new QRCodeResponseDTO(
@@ -114,49 +135,36 @@ public class QRCodeService {
                 subscription.getId(),
                 restaurant.getId(),
                 restaurant.getName(),
-                qrData,
-                verificationCode,
+                null, // No QR Data string returned here in this flow
+                verificationCode, // Return the code the staff needs to check
                 mealType.name(),
                 expirationTime, 
-                "Show this QR code to restaurant staff"
+                "Show this Order ID and Verification Code to restaurant staff"
         );
     }
 
     /**
-     * Restaurant owner scans QR to verify and complete meal redemption.
+     * Restaurant owner/staff uses the Order ID to verify and complete meal redemption.
      */
     @Transactional
     public QRVerificationResponseDTO verifyQRCode(QRVerificationRequestDTO request) {
-        // 1. Parse QR data
-        String[] parts = request.getQrCodeData().split("\\|");
-        if (parts.length != 5) {
-            throw new IllegalArgumentException("Invalid QR code format.");
-        }
-
-        Long orderId = Long.parseLong(parts[0]);
-        Long restaurantId = Long.parseLong(parts[2]); 
+        
+        // 1. Get order using the Order ID provided by staff/customer
+        Order order = orderRepository.findById(request.getOrderId())
+                .orElseThrow(() -> new ResourceNotFoundException("Order not found with ID: " + request.getOrderId()));
 
         // 2. Validate restaurant owner and linkage to restaurant
         User owner = userRepository.findById(request.getOwnerId())
                 .orElseThrow(() -> new ResourceNotFoundException("Owner not found with ID: " + request.getOwnerId()));
 
-        Restaurant restaurant = restaurantRepository.findById(restaurantId)
-                .orElseThrow(() -> new ResourceNotFoundException("Restaurant not found with ID: " + restaurantId));
+        Restaurant restaurant = order.getRestaurant(); 
 
         // Authorization check: User must be the owner of the restaurant
         if (!restaurant.getOwner().getId().equals(owner.getId())) {
             throw new IllegalStateException("Authorization failed. You are not the owner/staff of this restaurant.");
         }
 
-        // 3. Get order
-        Order order = orderRepository.findById(orderId)
-                .orElseThrow(() -> new ResourceNotFoundException("Order not found with ID: " + orderId));
-
-        // 4. Validate order status and checks
-        if (order.getSubscription() == null) {
-            throw new IllegalStateException("Order is not linked to a subscription.");
-        }
-        
+        // 3. Validate order status and checks
         if (order.getStatus() == OrderStatus.COMPLETED) {
             throw new IllegalStateException("This meal has already been redeemed.");
         }
@@ -164,39 +172,43 @@ public class QRCodeService {
             throw new IllegalStateException("This order is invalid.");
         }
         
-        // Check time validity (QR code expiration)
+        // Check time validity (15 minute window)
         if (!order.getOrderTime().toLocalDate().isEqual(LocalDate.now()) || 
             order.getOrderTime().plusMinutes(15).isBefore(LocalDateTime.now())) {
             
             // Mark as failed if expired/outdated before throwing
             order.setStatus(OrderStatus.FAILED);
             orderRepository.save(order);
-            throw new IllegalStateException("QR code expired or is not valid for today. Please generate a new one.");
+            throw new IllegalStateException("Redemption time expired. Please re-scan the QR code.");
         }
 
-        // 5. Mark order as completed
+        // 4. Mark order as completed
         order.setStatus(OrderStatus.COMPLETED);
         order.setOwnerVerified(true);
-        // Set the updatedAt timestamp as the order is being finalized
         order.setUpdatedAt(LocalDateTime.now());
         orderRepository.save(order);
 
-        // 6. Update subscription (Meal consumption is finalized here)
+        // 5. Update subscription (Meal consumption is finalized here)
         Subscription subscription = order.getSubscription();
+        
+        if (subscription == null) {
+            throw new IllegalStateException("Order is not linked to a subscription.");
+        }
         
         subscription.setRemainingMeals(subscription.getRemainingMeals() - 1);
         
         // Update the daily tracking fields
         if (subscription.getLastMealDate() == null || !subscription.getLastMealDate().isEqual(LocalDate.now())) { 
-             subscription.setMealsUsedToday(1); 
+            subscription.setMealsUsedToday(1); 
         } else {
-             subscription.setMealsUsedToday(subscription.getMealsUsedToday() + 1); 
+            // Corrected method name to setMealsUsedToday
+            subscription.setMealsUsedToday(subscription.getMealsUsedToday() + 1); 
         }
         subscription.setLastMealDate(LocalDate.now());
 
         subscriptionRepository.save(subscription); 
 
-        // 7. Return Response
+        // 6. Return Response
         return new QRVerificationResponseDTO(
                 true,
                 "Meal verified successfully!",
@@ -209,18 +221,9 @@ public class QRCodeService {
         );
     }
 
-    private String generateQRData(Order order) {
-        // Format: ORDER_ID|USER_ID|RESTAURANT_ID|DATE|MEAL_TYPE
-        return String.format("%d|%d|%d|%s|%s",
-                order.getId(),
-                order.getUser().getId(),
-                order.getRestaurant().getId(),
-                LocalDate.now(),
-                order.getMealType().name());
-    }
-
-    private String generateVerificationCode(Long orderId) {
-        // Generate 6-digit code
+    // Helper method
+    private String generateVerificationCode() {
+        // Generate a random 6-digit code for staff confirmation
         Random random = new Random();
         int code = 100000 + random.nextInt(900000); 
         return String.valueOf(code);

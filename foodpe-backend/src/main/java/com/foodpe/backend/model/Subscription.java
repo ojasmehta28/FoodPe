@@ -87,5 +87,5 @@ public class Subscription {
     public String getPlanType() { return this.planType; }
     public void setPlanType(String planType) { this.planType = planType; }
 
-    // ✅ REMOVED: getMealsRemaining() and setMealsRemaining()
+    
 }

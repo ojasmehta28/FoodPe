@@ -4,13 +4,14 @@ import jakarta.validation.constraints.NotNull;
 
 public class QRVerificationRequestDTO {
     @NotNull
-    private String qrCodeData;
+    // In the customer-scan flow, the staff often uses a short code or an Order ID
+    private Long orderId; 
     
     @NotNull
-    private Long ownerId; // Restaurant owner ID
+    private Long ownerId; // Restaurant owner/staff ID
 
-    public String getQrCodeData() { return qrCodeData; }
-    public void setQrCodeData(String qrCodeData) { this.qrCodeData = qrCodeData; }
+    public Long getOrderId() { return orderId; }
+    public void setOrderId(Long orderId) { this.orderId = orderId; }
     
     public Long getOwnerId() { return ownerId; }
     public void setOwnerId(Long ownerId) { this.ownerId = ownerId; }

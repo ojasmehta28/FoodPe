@@ -81,13 +81,13 @@ public class Order {
     // ✅ Meal type (Breakfast, Lunch, Dinner)
     @Enumerated(EnumType.STRING)
     private MealType mealType;
+    
+    // ⭐ NEW FIELD ADDED: Required to store the staff verification code
+    @Column(name = "verification_code", length = 6)
+    private String verificationCode;
 
     public Order() {}
     
-    // Removed the argument constructor: 
-    // public Order(User user, Restaurant restaurant, Subscription subscription) { ... }
-    // as it is not used by SubscriptionService and its logic is now covered by @PrePersist.
-
     // ---------------- Getters / setters ----------------
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
@@ -120,16 +120,18 @@ public class Order {
     public void setItems(List<OrderItem> items) { this.items = items; }
 
     public LocalDateTime getCreatedAt() { return createdAt; }
-    // ✅ REMOVED: setCreatedAt to enforce @PrePersist/Update
 
     public LocalDateTime getUpdatedAt() { return updatedAt; }
-    // ✅ REMOVED: setUpdatedAt to enforce @PrePersist/Update
 
     public String getPaymentMethod() { return paymentMethod; }
     public void setPaymentMethod(String paymentMethod) { this.paymentMethod = paymentMethod; }
 
     public MealType getMealType() { return mealType; }
     public void setMealType(MealType mealType) { this.mealType = mealType; }
+    
+    // ⭐ NEW GETTER/SETTER: Required for staff verification flow
+    public String getVerificationCode() { return verificationCode; }
+    public void setVerificationCode(String verificationCode) { this.verificationCode = verificationCode; }
 
     public BigDecimal getTotalAmount() {
         if (this.totalAmount != null) return this.totalAmount;
