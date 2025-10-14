@@ -83,7 +83,7 @@ public class SubscriptionService {
 
         return new SubscriptionResponseDTO(subscriptionRepository.save(subscription));
     }
-    
+
     // --- Business Logic Moved from Controller ---
 
     /**
@@ -115,12 +115,12 @@ public class SubscriptionService {
     public Subscription cancelSubscription(Long id) {
         Subscription subscription = subscriptionRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Subscription not found with id: " + id));
-        
+
         subscription.setStatus(SubscriptionStatus.CANCELLED);
 
         if (subscription.getPrice() == null || subscription.getPrice().compareTo(BigDecimal.ZERO) <= 0) {
             // Cannot refund if price is invalid, just cancel the subscription status
-            return subscriptionRepository.save(subscription); 
+            return subscriptionRepository.save(subscription);
         }
 
         Wallet wallet = walletRepository.findByUserId(subscription.getUser().getId())
@@ -144,7 +144,7 @@ public class SubscriptionService {
 
         return subscriptionRepository.save(subscription);
     }
-    
+
     /**
      * Processes a meal scan request, validating subscription status and meal limits.
      */
@@ -155,6 +155,11 @@ public class SubscriptionService {
         }
         if (request.getRestaurantId() == null) {
             throw new RuntimeException("restaurantId is required");
+        }
+        
+        // Ensure MealScanRequest has a getMealType() method to avoid null mealType
+        if (request.getMealType() == null) {
+             throw new RuntimeException("mealType is required in the scan request");
         }
 
         // Use lock to prevent double-scan issues
@@ -169,7 +174,7 @@ public class SubscriptionService {
                 .orElseThrow(() -> new RuntimeException("Restaurant not found"));
 
         // Assuming isVerified() method exists on Restaurant model
-        if (!restaurant.isVerified()) { 
+        if (!restaurant.isVerified()) {
             throw new RuntimeException("This restaurant is not verified. Meal scan not allowed.");
         }
 
@@ -209,16 +214,22 @@ public class SubscriptionService {
         Order order = new Order();
         order.setSubscription(subscription);
         order.setRestaurant(restaurant);
-        order.setUser(subscription.getUser()); // <--- ADDED: Assign the User to the Order
+        order.setUser(subscription.getUser());
         order.setOrderTime(LocalDateTime.now());
         order.setStatus(OrderStatus.COMPLETED); // Subscription redemptions are instantly completed
         order.setOwnerVerified(false); // Restaurant verification needed later
+
+        // ✅ FIXES: Populating formerly null columns
+        order.setMealType(request.getMealType());
+        order.setTotalAmount(BigDecimal.ZERO); // Meal is paid for by the subscription
+        order.setPaymentMethod("SUBSCRIPTION_REDEMPTION");
+
         orderRepository.save(order);
 
         // 3. Return DTO
         return new ScanResponseDTO(
             order.getId(),
-            subscription.getId(), 
+            subscription.getId(),
             restaurant.getId(),
             restaurant.getName(),
             subscription.getRemainingMeals(),

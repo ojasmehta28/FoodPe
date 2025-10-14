@@ -127,7 +127,13 @@ public class OrderService {
             }
         }
 
-        Order order = new Order(user, restaurant, subscription);
+        // FIX: Replaced the failing parameterized constructor with the no-args constructor
+        // and explicit setters, which is a safer pattern for JPA entities.
+        Order order = new Order();
+        order.setUser(user);
+        order.setRestaurant(restaurant);
+        order.setSubscription(subscription);
+
         // Set the initial status for a new order
         order.setStatus(OrderStatus.PENDING);
         order.setOrderTime(LocalDateTime.now());

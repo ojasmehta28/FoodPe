@@ -5,10 +5,6 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
-// --- FIX APPLIED HERE ---
-// This annotation explicitly tells Hibernate/JPA that this entity maps to the
-// PostgreSQL table named "subscription" (singular), overriding the default
-// pluralization ("subscriptions").
 @Entity
 @Table(name = "subscription")
 public class Subscription {
@@ -33,12 +29,12 @@ public class Subscription {
     private LocalDate startDate;
     private LocalDate endDate;
 
-    private Integer remainingMeals;   // total meals left in the plan
-    private Integer mealsUsedToday;   // number of meals consumed today
-    private LocalDate lastMealDate;   // last day a meal was consumed
+    private Integer remainingMeals;  // total meals left in the plan
+    private Integer mealsUsedToday; // number of meals consumed today
+    private LocalDate lastMealDate; // last day a meal was consumed
 
-    private String planType;          // e.g., Weekly / Monthly
-    private Integer mealsRemaining;   // redundant with remainingMeals, but kept for DTO mapping
+    private String planType; // e.g., Weekly / Monthly
+    // ✅ REMOVED: private Integer mealsRemaining; // This was redundant
 
     @Column(precision = 10, scale = 2)
     private BigDecimal price;
@@ -91,6 +87,5 @@ public class Subscription {
     public String getPlanType() { return this.planType; }
     public void setPlanType(String planType) { this.planType = planType; }
 
-    public Integer getMealsRemaining() { return this.mealsRemaining; }
-    public void setMealsRemaining(Integer mealsRemaining) { this.mealsRemaining = mealsRemaining; }
+    // ✅ REMOVED: getMealsRemaining() and setMealsRemaining()
 }

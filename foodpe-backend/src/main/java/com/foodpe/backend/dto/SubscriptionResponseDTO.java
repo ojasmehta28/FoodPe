@@ -38,7 +38,7 @@ public class SubscriptionResponseDTO {
         this.endDate = subscription.getEndDate();
         this.remainingMeals = subscription.getRemainingMeals();
         this.price = subscription.getPrice();
-        this.mealsRemaining = subscription.getMealsRemaining();
+        // this.mealsRemaining = subscription.getMealsRemaining();
         this.planType = subscription.getPlanType();
     }
 

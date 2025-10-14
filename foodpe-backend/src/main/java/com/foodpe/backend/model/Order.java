@@ -4,9 +4,14 @@ import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import lombok.Data;
+
+import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.UpdateTimestamp;
 
 @Entity
 @Table(name = "orders") // "order" is reserved in SQL
+@Data
 public class Order {
 
     @Id
@@ -25,16 +30,38 @@ public class Order {
     @Column(nullable = false)
     private boolean paid = false;
 
+    // ✅ FIX: Added precision for BigDecimal
+    @Column(precision = 10, scale = 2)
     private BigDecimal totalAmount;
 
+    // Timestamps are managed by JPA lifecycle methods
+    @CreationTimestamp
+    @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
-    private LocalDateTime updatedAt; // The field is here
+
+    @UpdateTimestamp
+    @Column(name = "updated_at")
+    private LocalDateTime updatedAt;
+
+    // --- FIX: JPA Lifecycle methods to ensure timestamps are set automatically ---
+    @PrePersist
+    protected void onCreate() {
+        this.createdAt = LocalDateTime.now();
+        this.updatedAt = LocalDateTime.now();
+        // Set a default status if not set in service
+        if (this.status == null) {
+            this.status = OrderStatus.PENDING;
+        }
+    }
+
+    @PreUpdate
+    protected void onUpdate() {
+        this.updatedAt = LocalDateTime.now();
+    }
+    // -------------------------------------------------------------------------
 
     @ManyToOne
     @JoinColumn(name = "subscription_id")
-    // The target table for this foreign key is determined by the @Table(name="subscription") 
-    // annotation on the Subscription entity. If the DDL is still using "subscriptions", 
-    // the database constraint must be manually dropped and recreated.
     private Subscription subscription;
 
     @ManyToOne
@@ -51,11 +78,15 @@ public class Order {
 
     private String paymentMethod;
 
-    // ✅ NEW: Add meal type (Breakfast, Lunch, Dinner)
+    // ✅ Meal type (Breakfast, Lunch, Dinner)
     @Enumerated(EnumType.STRING)
     private MealType mealType;
 
     public Order() {}
+    
+    // Removed the argument constructor: 
+    // public Order(User user, Restaurant restaurant, Subscription subscription) { ... }
+    // as it is not used by SubscriptionService and its logic is now covered by @PrePersist.
 
     // ---------------- Getters / setters ----------------
     public Long getId() { return id; }
@@ -89,30 +120,17 @@ public class Order {
     public void setItems(List<OrderItem> items) { this.items = items; }
 
     public LocalDateTime getCreatedAt() { return createdAt; }
-    public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
+    // ✅ REMOVED: setCreatedAt to enforce @PrePersist/Update
 
-    // FIX: Added missing accessor for updatedAt
     public LocalDateTime getUpdatedAt() { return updatedAt; }
-    public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
+    // ✅ REMOVED: setUpdatedAt to enforce @PrePersist/Update
 
     public String getPaymentMethod() { return paymentMethod; }
     public void setPaymentMethod(String paymentMethod) { this.paymentMethod = paymentMethod; }
 
-    // ✅ MealType getter/setter
     public MealType getMealType() { return mealType; }
     public void setMealType(MealType mealType) { this.mealType = mealType; }
 
-    public Order(User user, Restaurant restaurant, Subscription subscription) {
-        this.user = user;
-        this.restaurant = restaurant;
-        this.subscription = subscription;
-        this.createdAt = LocalDateTime.now();
-        this.updatedAt = LocalDateTime.now();
-    }
-
-    /**
-     * Calculates the total amount of the order if the totalAmount field is null.
-     **/
     public BigDecimal getTotalAmount() {
         if (this.totalAmount != null) return this.totalAmount;
 
@@ -121,8 +139,6 @@ public class Order {
         return items.stream()
             .map(item -> {
                 // Assuming OrderItem has getPrice() returning double and getQuantity() returning int
-                // (Note: Price is missing from OrderItem entity definition, assuming it exists for compilation)
-                // Using BigDecimal.ZERO as a placeholder for null safety in a real scenario
                 if (item == null || item.getPrice() == null || item.getQuantity() <= 0) {
                     return BigDecimal.ZERO;
                 }

@@ -143,7 +143,7 @@ public class QRCodeService {
         Restaurant restaurant = restaurantRepository.findById(restaurantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Restaurant not found with ID: " + restaurantId));
 
-        // FIX: This now compiles because Restaurant entity has getOwner()
+        // Authorization check: User must be the owner of the restaurant
         if (!restaurant.getOwner().getId().equals(owner.getId())) {
             throw new IllegalStateException("Authorization failed. You are not the owner/staff of this restaurant.");
         }
@@ -164,7 +164,7 @@ public class QRCodeService {
             throw new IllegalStateException("This order is invalid.");
         }
         
-        // Check time validity
+        // Check time validity (QR code expiration)
         if (!order.getOrderTime().toLocalDate().isEqual(LocalDate.now()) || 
             order.getOrderTime().plusMinutes(15).isBefore(LocalDateTime.now())) {
             
@@ -177,7 +177,7 @@ public class QRCodeService {
         // 5. Mark order as completed
         order.setStatus(OrderStatus.COMPLETED);
         order.setOwnerVerified(true);
-        // FIX: This now compiles because Order entity has setUpdatedAt()
+        // Set the updatedAt timestamp as the order is being finalized
         order.setUpdatedAt(LocalDateTime.now());
         orderRepository.save(order);
 
