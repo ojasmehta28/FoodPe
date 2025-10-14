@@ -5,7 +5,12 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
+// --- FIX APPLIED HERE ---
+// This annotation explicitly tells Hibernate/JPA that this entity maps to the
+// PostgreSQL table named "subscription" (singular), overriding the default
+// pluralization ("subscriptions").
 @Entity
+@Table(name = "subscription")
 public class Subscription {
 
     @Id

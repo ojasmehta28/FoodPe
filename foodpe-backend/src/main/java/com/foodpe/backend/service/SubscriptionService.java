@@ -209,6 +209,7 @@ public class SubscriptionService {
         Order order = new Order();
         order.setSubscription(subscription);
         order.setRestaurant(restaurant);
+        order.setUser(subscription.getUser()); // <--- ADDED: Assign the User to the Order
         order.setOrderTime(LocalDateTime.now());
         order.setStatus(OrderStatus.COMPLETED); // Subscription redemptions are instantly completed
         order.setOwnerVerified(false); // Restaurant verification needed later
