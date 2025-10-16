@@ -185,7 +185,8 @@ public class QRCodeService {
         // 4. Mark order as completed
         order.setStatus(OrderStatus.COMPLETED);
         order.setOwnerVerified(true);
-        order.setUpdatedAt(LocalDateTime.now());
+        // REMOVED THE FAILING LINE: order.setUpdatedAt(LocalDateTime.now());
+        // This is handled automatically by the @PreUpdate/UpdateTimestamp in the Order entity.
         orderRepository.save(order);
 
         // 5. Update subscription (Meal consumption is finalized here)
@@ -201,7 +202,6 @@ public class QRCodeService {
         if (subscription.getLastMealDate() == null || !subscription.getLastMealDate().isEqual(LocalDate.now())) { 
             subscription.setMealsUsedToday(1); 
         } else {
-            // Corrected method name to setMealsUsedToday
             subscription.setMealsUsedToday(subscription.getMealsUsedToday() + 1); 
         }
         subscription.setLastMealDate(LocalDate.now());
