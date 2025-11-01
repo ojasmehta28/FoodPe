@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
+import java.util.NoSuchElementException; // Added for catching element not found errors
 
 @Service
 public class OrderService {
@@ -27,6 +28,7 @@ public class OrderService {
     private final SubscriptionRepository subscriptionRepository;
     private final MenuRepository menuRepository;
     private final OrderItemRepository orderItemRepository;
+    private final CapacityService capacityService; // <-- NEW Dependency
 
     @Autowired
     public OrderService(OrderRepository orderRepository,
@@ -34,13 +36,15 @@ public class OrderService {
                         RestaurantRepository restaurantRepository,
                         SubscriptionRepository subscriptionRepository,
                         MenuRepository menuRepository,
-                        OrderItemRepository orderItemRepository) {
+                        OrderItemRepository orderItemRepository,
+                        CapacityService capacityService) { // <-- Injected
         this.orderRepository = orderRepository;
         this.userRepository = userRepository;
         this.restaurantRepository = restaurantRepository;
         this.subscriptionRepository = subscriptionRepository;
         this.menuRepository = menuRepository;
         this.orderItemRepository = orderItemRepository;
+        this.capacityService = capacityService; // <-- Assigned
     }
 
     /**
@@ -61,6 +65,7 @@ public class OrderService {
 
     /**
      * Core business logic to place an order.
+     * This method now includes a capacity check for subscription orders.
      * @param request The DTO containing the order details.
      * @return OrderResponseDTO representing the newly placed order.
      */
@@ -99,6 +104,18 @@ public class OrderService {
             if (alreadyUsedToday) {
                 throw new IllegalStateException("You have already redeemed your " + currentMealType + " meal today.");
             }
+            
+            // --- CAPACITY CHECK AND RESERVATION (NEW LOGIC) ---
+            try {
+                // Assuming one meal redemption reserves one slot
+                capacityService.reserveSlots(restaurant.getId(), LocalDate.now(), 1); 
+            } catch (NoSuchElementException e) {
+                throw new ResourceNotFoundException("Restaurant capacity details not found for today.");
+            } catch (IllegalStateException e) {
+                throw new IllegalStateException("Meal redemption failed: Restaurant is currently at full capacity for today.");
+            }
+            // --- END NEW LOGIC ---
+
             usesSubscription = true;
         }
 
@@ -143,6 +160,8 @@ public class OrderService {
 
         if (usesSubscription) {
             order.setTotalAmount(BigDecimal.ZERO);
+            
+            // Subscription update logic (Only executes after successful capacity reservation)
             subscription.setRemainingMeals(subscription.getRemainingMeals() - 1);
             if (subscription.getLastMealDate() == null || !subscription.getLastMealDate().isEqual(LocalDate.now())) {
                 subscription.setMealsUsedToday(1);
@@ -151,8 +170,12 @@ public class OrderService {
             }
             subscription.setLastMealDate(LocalDate.now());
             subscriptionRepository.save(subscription);
+            
         } else {
             order.setTotalAmount(finalTotalAmount);
+            // Non-subscription orders do NOT affect capacity in this implementation.
+            // If non-subscription orders should reserve a slot, the capacity check logic
+            // should be moved outside the 'if (usesSubscription)' block.
         }
 
         Order savedOrder = orderRepository.save(order);

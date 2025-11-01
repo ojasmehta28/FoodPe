@@ -18,7 +18,9 @@ import java.util.stream.Collectors;
 
 /**
  * Handles all business logic related to Restaurants, including creation,
- * verification, location-based discovery, and capacity/vacancy management.
+ * verification, and location-based discovery.
+ *
+ * NOTE: Capacity/Vacancy management is now delegated entirely to CapacityService.
  */
 @Service
 public class RestaurantService {
@@ -38,8 +40,8 @@ public class RestaurantService {
 
     /**
      * Utility method to map a JPA Restaurant entity to a client-facing DTO.
-     * This is crucial to prevent Hibernate lazy-loading/proxy serialization errors
-     * and ensures we only send necessary data to the client.
+     * Capacity/Occupancy fields are now retrieved via the dedicated CapacityController
+     * and are no longer sent directly via this DTO.
      */
     private RestaurantResponseDTO mapToDTO(Restaurant r) {
         return new RestaurantResponseDTO(
@@ -51,14 +53,12 @@ public class RestaurantService {
             r.getRating(),
             r.isVerified(),
             r.getLatitude(),
-            r.getLongitude(),
-            r.getCurrentOccupancy()
+            r.getLongitude()
         );
     }
 
     // --- Core CRUD Operations ---
 
-    // 🎯 FIX: Changed return type to DTO
     public RestaurantResponseDTO createRestaurant(CreateRestaurantRequest req, Long ownerId) {
         User owner = userRepository.findById(ownerId)
                 .orElseThrow(() -> new ResourceNotFoundException("Owner not found with ID: " + ownerId));
@@ -74,7 +74,7 @@ public class RestaurantService {
         r.setRating(req.rating != null ? req.rating : 0.0);
         r.setVerified(false);
         Restaurant saved = restaurantRepository.save(r);
-        return mapToDTO(saved); // Convert to DTO before returning
+        return mapToDTO(saved);
     }
     
     public Restaurant getRestaurantById(Long id) {
@@ -134,7 +134,6 @@ public class RestaurantService {
                 .collect(Collectors.toList());
     }
     
-    // 🎯 FIX: Changed return type to DTO
     @Transactional
     public RestaurantResponseDTO verifyRestaurant(Long id, boolean verified) {
         Restaurant r = getRestaurantById(id);
@@ -156,54 +155,11 @@ public class RestaurantService {
                 .collect(Collectors.toList());
     }
     
-    // --- Vacancy Management ---
-    
-    // 🎯 FIX: Changed return type to DTO
-    @Transactional
-    public RestaurantResponseDTO updateOccupancy(Long restaurantId, int delta) {
-        Restaurant r = getRestaurantById(restaurantId);
-        
-        Integer maxCapacity = r.getMaxCapacity() != null ? r.getMaxCapacity() : Integer.MAX_VALUE; 
-
-        int newOccupancy = (r.getCurrentOccupancy() != null ? r.getCurrentOccupancy() : 0) + delta;
-
-        if (newOccupancy < 0) {
-            throw new IllegalStateException("Occupancy cannot be negative.");
-        }
-        if (newOccupancy > maxCapacity) {
-            throw new IllegalStateException("Restaurant is at maximum capacity of " + maxCapacity);
-        }
-
-        r.setCurrentOccupancy(newOccupancy);
-        Restaurant updated = restaurantRepository.save(r);
-        return mapToDTO(updated); // Convert to DTO before returning
-    }
-
-    public boolean isVacant(Long restaurantId) {
-        Restaurant r = getRestaurantById(restaurantId);
-        int current = r.getCurrentOccupancy() != null ? r.getCurrentOccupancy() : 0;
-        int max = r.getMaxCapacity() != null ? r.getMaxCapacity() : Integer.MAX_VALUE;
-
-        return current < max;
-    }
-    
-    // --- Location Discovery ---
-    
-    public List<RestaurantResponseDTO> findNearbyRestaurants(Double userLat, Double userLon, double radiusKm) {
-        if (userLat == null || userLon == null) {
-            throw new IllegalArgumentException("User location (latitude and longitude) is required for proximity search.");
-        }
-
-        return restaurantRepository.findAll().stream()
-                .filter(Restaurant::isVerified)
-                .filter(r -> r.getLatitude() != null && r.getLongitude() != null)
-                .filter(r -> calculateDistance(userLat, userLon, r.getLatitude(), r.getLongitude()) <= radiusKm)
-                .map(this::mapToDTO)
-                .collect(Collectors.toList());
-    }
+    // --- Legacy Vacancy Management and Redundant Location Discovery REMOVED ---
     
     /**
      * Utility function to calculate distance between two lat/lon points using Haversine formula.
+     * This remains as it might be used by a custom repository implementation or other services.
      */
     private double calculateDistance(double lat1, double lon1, double lat2, double lon2) {
         final int R = 6371; // Radius of the Earth in kilometers

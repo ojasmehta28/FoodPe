@@ -1,6 +1,5 @@
 package com.foodpe.backend.controller;
 
-import com.foodpe.backend.model.Restaurant;
 import com.foodpe.backend.dto.RestaurantOrderDTO;
 import com.foodpe.backend.dto.RestaurantResponseDTO;
 import com.foodpe.backend.service.RestaurantService;
@@ -14,6 +13,8 @@ import java.util.List;
 /**
  * Handles all REST API requests for Restaurant management and discovery.
  * All business logic is delegated to the RestaurantService.
+ *
+ * NOTE: Capacity/Occupancy endpoints are now handled by the CapacityController.
  */
 @RestController
 @RequestMapping("/api/restaurants")
@@ -40,7 +41,6 @@ public class RestaurantController {
 
     // --- Endpoints delegated to Service ---
 
-    // 🎯 FIX: Changed return type to RestaurantResponseDTO
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public ResponseEntity<RestaurantResponseDTO> addRestaurant(@RequestBody CreateRestaurantRequest req) {
@@ -48,28 +48,23 @@ public class RestaurantController {
         return ResponseEntity.ok(saved);
     }
     
-    // Returns List<RestaurantResponseDTO> (already fixed)
     @GetMapping("/all")
     public List<RestaurantResponseDTO> getAllRestaurants() {
         return restaurantService.getAllRestaurants();
     }
 
-    // Returns List<RestaurantResponseDTO> (already fixed)
     @GetMapping("/city/{city}")
     public List<RestaurantResponseDTO> getByCity(@PathVariable String city) {
         return restaurantService.getRestaurantsByCity(city);
     }
 
-    // Returns List<RestaurantResponseDTO> (already fixed)
     @GetMapping("/verified")
     public List<RestaurantResponseDTO> getVerifiedRestaurants() {
         return restaurantService.getVerifiedRestaurants();
     }
     
     /**
-     * Updated search endpoint to optionally take location and radius.
-     * If latitude and longitude are provided, it performs a combined text and location search.
-     * Otherwise, it performs a simple text search.
+     * Search endpoint handles both text search and location-based filtering.
      */
     @GetMapping("/search")
     public List<RestaurantResponseDTO> searchRestaurants(
@@ -79,7 +74,6 @@ public class RestaurantController {
         @RequestParam(defaultValue = "5.0") double radiusKm // Default radius is 5.0 km
     ) {
         if (lat != null && lon != null) {
-            // New service method assumed to utilize the geo-query in the repository
             return restaurantService.searchByTextAndLocation(query, lat, lon, radiusKm);
         }
         
@@ -87,8 +81,6 @@ public class RestaurantController {
         return restaurantService.searchRestaurants(query);
     }
 
-
-    // 🎯 FIX: Changed return type to RestaurantResponseDTO
     @PutMapping("/{id}/verify")
     public ResponseEntity<RestaurantResponseDTO> verifyRestaurant(@PathVariable Long id, @RequestParam boolean verified) {
         RestaurantResponseDTO updated = restaurantService.verifyRestaurant(id, verified);
@@ -96,40 +88,12 @@ public class RestaurantController {
     }
 
     /**
-     * Correct return type for OrderDTOs.
+     * Gets orders related to a restaurant.
      */
     @GetMapping("/{id}/orders")
     public List<RestaurantOrderDTO> getRestaurantOrders(@PathVariable Long id) {
         return restaurantService.getRestaurantOrders(id);
     }
     
-    // --- NEW Vacancy and Location Endpoints ---
-    
-    // ✅ Check current vacancy status
-    @GetMapping("/{id}/is-vacant")
-    public boolean isVacant(@PathVariable Long id) {
-        return restaurantService.isVacant(id);
-    }
-
-    // 🎯 FIX: Changed return type to RestaurantResponseDTO
-    @PutMapping("/{id}/occupancy")
-    public ResponseEntity<RestaurantResponseDTO> updateOccupancy(@PathVariable Long id, @RequestParam int delta) {
-        try {
-            RestaurantResponseDTO updated = restaurantService.updateOccupancy(id, delta);
-            return ResponseEntity.ok(updated);
-        } catch (IllegalStateException e) {
-            // Return 400 Bad Request if occupancy update fails (e.g., over capacity)
-            return ResponseEntity.badRequest().body(null);
-        }
-    }
-    
-    // Returns List<RestaurantResponseDTO> (already fixed)
-    @GetMapping("/nearby")
-    public List<RestaurantResponseDTO> findNearby(
-            @RequestParam Double lat,
-            @RequestParam Double lon,
-            @RequestParam(defaultValue = "5.0") double radiusKm) {
-        
-        return restaurantService.findNearbyRestaurants(lat, lon, radiusKm);
-    }
+    // --- Legacy /is-vacant, /occupancy, and /nearby Endpoints REMOVED ---
 }

@@ -6,6 +6,10 @@ import org.hibernate.annotations.CreationTimestamp;
 
 import java.time.LocalDateTime;
 
+/**
+ * Represents a Restaurant entity managed by the FoodPe application.
+ * Stores core information, ownership, location, and operational data like capacity.
+ */
 @Entity
 @Table(name = "restaurants")
 public class Restaurant {
@@ -14,40 +18,58 @@ public class Restaurant {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    // The owner/manager of the restaurant (a User entity)
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "owner_id", nullable = false) 
     private User owner;
 
     @NotBlank
-    private String name;  // Restaurant name
+    @Column(nullable = false)
+    private String name; // Restaurant name
 
     @NotBlank
-    private String type;  // "Veg" or "Veg/Non-Veg"
+    @Column(nullable = false)
+    private String type; // "Veg" or "Veg/Non-Veg"
 
     @NotBlank
+    @Column(nullable = false)
     private String address;
 
     @NotBlank
+    @Column(nullable = false)
     private String city;
 
-    private double rating = 0.0; // Default rating 0
+    private double rating = 0.0; // Default rating 0.0
 
     private boolean verified = false;
 
-    // --- NEW LOCATION FIELDS ---
+    // --- LOCATION FIELDS ---
+    @Column(name = "latitude")
     private Double latitude;
+
+    @Column(name = "longitude")
     private Double longitude;
-    
-    // --- NEW CAPACITY FIELDS ---
+
+    // --- CAPACITY FIELDS ---
+    // This field is required to resolve the original getMaxCapacity() error.
+    @Column(name = "max_capacity")
     private Integer maxCapacity = 50; // Default capacity
+
+    @Column(name = "current_occupancy")
     private Integer currentOccupancy = 0; // Current number of customers
 
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 
+    /**
+     * Default no-argument constructor required by JPA.
+     */
     public Restaurant() {}
 
+    /**
+     * Constructor for creating a new Restaurant with basic required details.
+     */
     public Restaurant(String name, String type, String address, String city) {
         this.name = name;
         this.type = type;
@@ -55,7 +77,8 @@ public class Restaurant {
         this.city = city;
     }
 
-    // Getters & Setters
+    // --- CORE GETTERS & SETTERS ---
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
 
@@ -79,20 +102,25 @@ public class Restaurant {
 
     public boolean isVerified() { return verified; }
     public void setVerified(boolean verified) { this.verified = verified; }
-    
-    // --- NEW GETTERS/SETTERS ---
+
+    // --- LOCATION GETTERS & SETTERS ---
+
     public Double getLatitude() { return latitude; }
     public void setLatitude(Double latitude) { this.latitude = latitude; }
 
     public Double getLongitude() { return longitude; }
     public void setLongitude(Double longitude) { this.longitude = longitude; }
 
+    // --- CAPACITY GETTERS & SETTERS ---
+
     public Integer getMaxCapacity() { return maxCapacity; }
     public void setMaxCapacity(Integer maxCapacity) { this.maxCapacity = maxCapacity; }
 
     public Integer getCurrentOccupancy() { return currentOccupancy; }
     public void setCurrentOccupancy(Integer currentOccupancy) { this.currentOccupancy = currentOccupancy; }
-    
+
+    // --- TIMESTAMP GETTER & SETTER ---
+
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
 }
