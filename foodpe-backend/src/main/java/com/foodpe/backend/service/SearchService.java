@@ -23,14 +23,18 @@ public class SearchService {
      */
     public List<Restaurant> searchRestaurants(SearchRequest request) {
         
-        // Use the custom repository method for efficient database-level filtering.
-        List<Restaurant> results = restaurantRepository.searchByTextAndLocation(
+        // The radius is implicitly 5.0 km based on the method documentation.
+        final double DEFAULT_RADIUS_KM = 5.0; 
+        
+        // FIX: Corrected method name to findByTextAndLocation and added the required 4th argument (DEFAULT_RADIUS_KM).
+        List<Restaurant> results = restaurantRepository.findByTextAndLocation(
                 request.getQuery(),
                 request.getLatitude(),
-                request.getLongitude()
+                request.getLongitude(),
+                DEFAULT_RADIUS_KM // The missing radius parameter
         );
 
-        // TODO: In a more complex app, you would map these Restaurant entities to a DTO here 
+        // Todo: Map Restaurant entities to a DTO here 
         // to return a filtered, curated response. We return the entity list for simplicity.
         
         return results;
