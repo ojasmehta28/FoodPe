@@ -106,7 +106,30 @@ public class RestaurantService {
              return getAllRestaurants();
         }
         
+        // This is the fallback/simple search (by city) used when no location is provided
         return restaurantRepository.findByCityIgnoreCase(query).stream()
+                .map(this::mapToDTO)
+                .collect(Collectors.toList());
+    }
+    
+    /**
+     * Searches for restaurants by text query (name) and filters results
+     * within a specified radius of a given geographic point.
+     * This method uses the powerful combined query in the repository.
+     */
+    public List<RestaurantResponseDTO> searchByTextAndLocation(
+            String query,
+            Double latitude,
+            Double longitude,
+            double radiusKm) {
+        
+        if (latitude == null || longitude == null) {
+            throw new IllegalArgumentException("Latitude and Longitude are required for location-based search.");
+        }
+
+        // Pass all parameters directly to the flexible repository query
+        return restaurantRepository.findByTextAndLocation(query, latitude, longitude, radiusKm)
+                .stream()
                 .map(this::mapToDTO)
                 .collect(Collectors.toList());
     }
@@ -187,8 +210,8 @@ public class RestaurantService {
         double latDistance = Math.toRadians(lat2 - lat1);
         double lonDistance = Math.toRadians(lon2 - lon1);
         double a = Math.sin(latDistance / 2) * Math.sin(latDistance / 2)
-                 + Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2))
-                 * Math.sin(lonDistance / 2) * Math.sin(lonDistance / 2);
+                + Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2))
+                * Math.sin(lonDistance / 2) * Math.sin(lonDistance / 2);
         double c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
         return R * c;
     }

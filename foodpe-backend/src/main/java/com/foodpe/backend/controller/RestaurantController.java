@@ -66,8 +66,24 @@ public class RestaurantController {
         return restaurantService.getVerifiedRestaurants();
     }
     
+    /**
+     * Updated search endpoint to optionally take location and radius.
+     * If latitude and longitude are provided, it performs a combined text and location search.
+     * Otherwise, it performs a simple text search.
+     */
     @GetMapping("/search")
-    public List<RestaurantResponseDTO> searchRestaurants(@RequestParam(required = false) String query) {
+    public List<RestaurantResponseDTO> searchRestaurants(
+        @RequestParam(required = false) String query,
+        @RequestParam(required = false) Double lat,
+        @RequestParam(required = false) Double lon,
+        @RequestParam(defaultValue = "5.0") double radiusKm // Default radius is 5.0 km
+    ) {
+        if (lat != null && lon != null) {
+            // New service method assumed to utilize the geo-query in the repository
+            return restaurantService.searchByTextAndLocation(query, lat, lon, radiusKm);
+        }
+        
+        // Fallback to simple text search if location is missing
         return restaurantService.searchRestaurants(query);
     }
 
@@ -103,7 +119,6 @@ public class RestaurantController {
             return ResponseEntity.ok(updated);
         } catch (IllegalStateException e) {
             // Return 400 Bad Request if occupancy update fails (e.g., over capacity)
-            // You might want to return the error message in the response body here
             return ResponseEntity.badRequest().body(null);
         }
     }
@@ -113,7 +128,7 @@ public class RestaurantController {
     public List<RestaurantResponseDTO> findNearby(
             @RequestParam Double lat,
             @RequestParam Double lon,
-            @RequestParam(defaultValue = "5") double radiusKm) {
+            @RequestParam(defaultValue = "5.0") double radiusKm) {
         
         return restaurantService.findNearbyRestaurants(lat, lon, radiusKm);
     }
