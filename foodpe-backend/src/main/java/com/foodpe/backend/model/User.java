@@ -40,6 +40,9 @@ public class User {
     @Enumerated(EnumType.STRING)
     private Role role = Role.USER; // default
 
+    private String fcmToken; // Firebase Cloud Messaging token
+    
+
     public User() {}
 
     public User(String phone, String email, String name, String address, String password, Role role) {
@@ -82,4 +85,7 @@ public class User {
 
     public Role getRole() { return role; }
     public void setRole(Role role) { this.role = role; }
+
+    public String getFcmToken() { return fcmToken; }
+    public void setFcmToken(String fcmToken) { this.fcmToken = fcmToken; }
 }
