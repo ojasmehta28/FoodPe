@@ -122,4 +122,18 @@ public class UserServiceImpl implements UserService {
             return "User not found with this phone number";
         }
     }
+    /**
+     * Updates the FCM token for push notifications for a given user.
+     * @param userId The ID of the user.
+     * @param fcmToken The new FCM token to be set.
+     * @throws ResourceNotFoundException if the user is not found.
+     */
+    @Transactional
+    public void updateFCMToken(Long userId, String fcmToken) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        
+        user.setFcmToken(fcmToken);
+        userRepository.save(user);
+    }
 }
